@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>でんしゃ ずかんクイズ</title>
+<style>
+:root{
+  --platform:#E7ECEF; --board:#10161F; --led:#FFB13B; --led-dim:#5A4020;
+  --ink:#1A2027; --sub:#5C6873; --paper:#FFFFFF; --tactile:#F4C000;
+  --ok:#1C8F52; --ng:#C9453F; --rule:#C9D3D9;
+  --c-shinkansen:#1B3A73; --c-jr:#2B8A3E; --c-private:#C8002E;
+  --c-subway:#7B5BC4; --c-loco:#4A5056; --c-local:#0E8C99;
+  --c-tram:#D96A00; --c-mono:#0B7EC4; --c-tour:#9C7420;
+  --shadow:0 2px 0 rgba(20,30,40,.18);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0; padding:0}
+body{
+  font-family:"Hiragino Maru Gothic ProN","ヒラギノ丸ゴ ProN W4","Yu Gothic Medium","YuGothic","Meiryo",system-ui,sans-serif;
+  background:var(--platform); color:var(--ink);
+  font-size:17px; line-height:1.6;
+  -webkit-text-size-adjust:100%;
+  overscroll-behavior:none;
+}
+button{font:inherit; color:inherit; border:none; background:none; cursor:pointer}
+
+/* ---------- 発車標ヘッダー ---------- */
+.board{
+  background:var(--board); color:var(--led);
+  padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;
+  position:sticky; top:0; z-index:40;
+  display:flex; align-items:center; gap:10px;
+  border-bottom:3px solid var(--tactile);
+}
+.board__title{
+  font-weight:700; font-size:19px; letter-spacing:.14em;
+  text-shadow:0 0 8px rgba(255,177,59,.45); margin:0; flex:1;
+}
+.board__sub{font-size:12px; letter-spacing:.1em; color:#C99B55; display:block; font-weight:400; letter-spacing:.06em}
+.board__btn{
+  background:rgba(255,177,59,.12); border:1px solid rgba(255,177,59,.4);
+  color:var(--led); border-radius:8px; padding:8px 12px; font-size:14px; min-height:40px;
+}
+.board__btn:active{background:rgba(255,177,59,.28)}
+
+/* ---------- 画面共通 ---------- */
+.wrap{max-width:760px; margin:0 auto; padding:16px 14px calc(env(safe-area-inset-bottom) + 28px)}
+.screen{display:none}
+.screen.on{display:block}
+h2{font-size:20px; margin:4px 0 12px}
+.lead{color:var(--sub); font-size:15px; margin:0 0 14px}
+
+/* ---------- ゲーム選択カード ---------- */
+.menu{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+@media(max-width:360px){.menu{grid-template-columns:1fr}}
+.mcard{
+  background:var(--paper); border-radius:12px; padding:14px 12px 14px 16px;
+  text-align:left; position:relative; overflow:hidden; box-shadow:var(--shadow);
+  min-height:104px; display:flex; flex-direction:column; gap:4px;
+  transition:transform .12s ease;
+}
+.mcard::before{content:""; position:absolute; left:0; top:0; bottom:0; width:7px; background:var(--stripe,#888)}
+.mcard:active{transform:translateY(2px)}
+.mcard__ico{width:30px; height:30px; color:var(--stripe,#666)}
+.mcard__n{font-weight:700; font-size:16px; line-height:1.35}
+.mcard__d{font-size:12.5px; color:var(--sub); line-height:1.45}
+.mcard[disabled]{opacity:.42}
+
+/* ---------- チップ ---------- */
+.chips{display:flex; flex-wrap:wrap; gap:7px; margin:10px 0 4px}
+.chip{
+  border:2px solid var(--rule); background:var(--paper); border-radius:999px;
+  padding:8px 14px; font-size:14px; font-weight:700; min-height:42px; color:var(--sub);
+}
+.chip[aria-pressed="true"]{background:var(--ink); border-color:var(--ink); color:#fff}
+.chip--cat[aria-pressed="true"]{background:var(--cc); border-color:var(--cc); color:#fff}
+.section-label{font-size:13px; color:var(--sub); margin:18px 0 0; font-weight:700}
+
+/* ---------- プレイ画面 ---------- */
+.hud{
+  background:var(--board); color:var(--led); border-radius:10px;
+  display:flex; align-items:center; gap:12px; padding:9px 13px; margin-bottom:12px;
+  font-size:14px; letter-spacing:.06em;
+}
+.hud b{font-size:19px; font-weight:700}
+.hud__bar{flex:1; height:7px; background:rgba(255,177,59,.18); border-radius:99px; overflow:hidden}
+.hud__bar i{display:block; height:100%; background:var(--led); width:100%; transition:width .28s linear}
+
+.stage{
+  background:#0B0E13; border-radius:12px; overflow:hidden; position:relative;
+  aspect-ratio:4/3; display:flex; align-items:center; justify-content:center;
+}
+.stage img{width:100%; height:100%; object-fit:contain; display:block; transition:filter .5s linear, transform .5s linear}
+.stage--zoom{overflow:hidden}
+.stage--zoom img{object-fit:cover}
+.stage__note{position:absolute; right:8px; bottom:8px; background:rgba(0,0,0,.6); color:#fff; font-size:11px; padding:4px 8px; border-radius:6px; text-decoration:none}
+
+/* ---------- 選択肢 ---------- */
+.opts{display:grid; gap:10px; margin-top:12px}
+.opts.two{grid-template-columns:1fr 1fr}
+.opt{
+  background:var(--paper); border:3px solid var(--rule); border-radius:12px;
+  padding:14px 12px; min-height:68px; text-align:center; font-weight:700; font-size:18px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  transition:background .15s ease, border-color .15s ease;
+}
+.opt small{font-weight:400; font-size:12px; color:var(--sub); letter-spacing:.02em}
+.opt:active{background:#EFF4F7}
+.opt.correct{background:#E4F5EA; border-color:var(--ok); color:#12653A}
+.opt.wrong{background:#FBEAE9; border-color:var(--ng); color:#8E2723}
+.opt[disabled]{opacity:.55}
+
+/* ---------- 判定 ---------- */
+.verdict{
+  margin-top:12px; border-radius:12px; padding:13px 15px; background:var(--paper);
+  border-left:7px solid var(--rule); box-shadow:var(--shadow); display:none;
+}
+.verdict.on{display:block}
+.verdict__h{font-weight:700; font-size:19px; margin:0 0 4px}
+.verdict.ok{border-left-color:var(--ok)} .verdict.ok .verdict__h{color:var(--ok)}
+.verdict.ng{border-left-color:var(--ng)} .verdict.ng .verdict__h{color:var(--ng)}
+.verdict__t{font-size:14px; color:var(--sub); margin:0}
+.vline{color:var(--c-jr); font-weight:700}
+.verdict__wiki{font-size:12.5px; color:var(--sub); margin:7px 0 0; line-height:1.55}
+.facts{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+.fact{background:#EDF2F5; border-radius:6px; padding:4px 9px; font-size:12.5px; color:var(--sub)}
+
+/* ---------- ボタン ---------- */
+.btn{
+  display:block; width:100%; background:var(--ink); color:#fff; border-radius:12px;
+  padding:16px; font-size:18px; font-weight:700; margin-top:12px; min-height:60px; box-shadow:var(--shadow);
+}
+.btn:active{transform:translateY(2px)}
+.btn--ghost{background:var(--paper); color:var(--ink); border:2px solid var(--rule)}
+.btn--go{background:var(--tactile); color:#2A2100}
+
+/* ---------- ペアあわせ ---------- */
+.mem{display:grid; gap:8px; grid-template-columns:repeat(4,1fr)}
+.mem.c3{grid-template-columns:repeat(3,1fr)}
+.memc{
+  aspect-ratio:3/4; border-radius:9px; background:var(--board); position:relative; overflow:hidden;
+  display:flex; align-items:center; justify-content:center; padding:4px; border:2px solid #2A3442;
+}
+.memc__back{color:var(--led); font-size:11px; letter-spacing:.16em; writing-mode:vertical-rl; opacity:.85}
+.memc img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+.memc__name{
+  position:absolute; inset:0; background:var(--paper); color:var(--ink);
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  font-size:12.5px; font-weight:700; padding:5px; line-height:1.3;
+}
+.memc.hidden .memc__face{display:none}
+.memc.gone{opacity:.22}
+.memc .memc__face{display:none}
+.memc.open .memc__face, .memc.gone .memc__face{display:flex}
+.memc.open .memc__back, .memc.gone .memc__back{display:none}
+
+/* ---------- ならべかえ ---------- */
+.slots{display:flex; gap:8px; margin-bottom:12px}
+.slot{
+  flex:1; aspect-ratio:1/1; border:3px dashed var(--rule); border-radius:10px; background:rgba(255,255,255,.5);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; color:var(--sub);
+  overflow:hidden; position:relative; padding:0;
+}
+.slot.filled{border-style:solid; border-color:var(--ink); background:var(--paper)}
+.slot img{width:100%; height:60%; object-fit:cover}
+.slot span{font-size:11px; font-weight:700; color:var(--ink); padding:3px; text-align:center; line-height:1.25}
+.slot .slot__n{position:absolute; top:3px; left:5px; font-weight:700; color:var(--sub); font-size:11px; padding:0; background:rgba(255,255,255,.85); border-radius:4px; z-index:2; min-width:16px}
+.pool{display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px}
+.pool button{background:var(--paper); border-radius:10px; overflow:hidden; box-shadow:var(--shadow); padding:0}
+.pool img{width:100%; aspect-ratio:4/3; object-fit:cover; display:block}
+.pool span{display:block; font-size:11.5px; font-weight:700; padding:5px 4px; line-height:1.25}
+.pool button.used{opacity:.25}
+
+/* ---------- 図鑑 ---------- */
+.zk{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px}
+.zkc{background:var(--paper); border-radius:10px; overflow:hidden; box-shadow:var(--shadow); text-align:left; position:relative}
+.zkc img{width:100%; aspect-ratio:4/3; object-fit:cover; display:block; background:#0B0E13}
+.zkc__b{padding:8px 9px 10px; border-top:4px solid var(--stripe,#888)}
+.zkc__n{font-weight:700; font-size:14px; line-height:1.3}
+.zkc__y{font-size:11px; color:var(--sub)}
+.zkc__l{font-size:12px; color:var(--c-jr); font-weight:700; margin-top:3px; line-height:1.3}
+.zkc__m{font-size:11.5px; color:var(--sub); margin-top:3px}
+.zkc__st{position:absolute; top:6px; right:6px; background:var(--tactile); color:#2A2100; font-size:11px; font-weight:700; border-radius:99px; padding:3px 8px}
+
+/* ---------- 結果 ---------- */
+.score{background:var(--board); color:var(--led); border-radius:14px; padding:22px; text-align:center; margin-bottom:14px}
+.score__n{font-size:52px; font-weight:700; line-height:1; text-shadow:0 0 14px rgba(255,177,59,.4)}
+.score__l{font-size:13px; letter-spacing:.14em; color:#C99B55}
+.score__best{font-size:13px; margin-top:8px; color:#C99B55}
+.review{display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px; margin-top:8px}
+.rv{background:var(--paper); border-radius:9px; overflow:hidden; box-shadow:var(--shadow); border-top:4px solid var(--rule)}
+.rv.ok{border-top-color:var(--ok)} .rv.ng{border-top-color:var(--ng)}
+.rv img{width:100%; aspect-ratio:4/3; object-fit:cover; display:block; background:#0B0E13}
+.rv span{display:block; font-size:11.5px; font-weight:700; padding:5px 5px 7px; line-height:1.25}
+
+/* ---------- 設定 ---------- */
+.sheet{position:fixed; inset:0; background:rgba(10,16,22,.55); z-index:60; display:none; align-items:flex-end}
+.sheet.on{display:flex}
+.sheet__in{
+  background:var(--platform); width:100%; max-height:88vh; overflow:auto; border-radius:18px 18px 0 0;
+  padding:18px 16px calc(env(safe-area-inset-bottom) + 22px);
+}
+.row{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-bottom:1px solid var(--rule)}
+.row__l{font-weight:700; font-size:15px}
+.row__s{font-size:12px; color:var(--sub); font-weight:400; display:block}
+.seg{display:flex; background:var(--paper); border-radius:10px; overflow:hidden; border:2px solid var(--rule); flex-shrink:0}
+.seg button{padding:9px 13px; font-size:14px; font-weight:700; color:var(--sub); min-height:42px}
+.seg button[aria-pressed="true"]{background:var(--ink); color:#fff}
+
+.note{background:#FFF8E0; border:1px solid #E8D28A; border-radius:10px; padding:11px 13px; font-size:13.5px; color:#5A4A18; margin:12px 0}
+.loading{text-align:center; padding:54px 20px; color:var(--sub)}
+.loading b{display:block; font-size:17px; color:var(--ink); margin-bottom:6px}
+.pbar{height:8px; background:var(--rule); border-radius:99px; overflow:hidden; max-width:280px; margin:14px auto 0}
+.pbar i{display:block; height:100%; background:var(--tactile); width:0; transition:width .3s ease}
+.ruby{font-size:.62em; color:var(--sub); font-weight:400; display:block; letter-spacing:.02em}
+.subline{display:block; font-size:.66em; color:var(--c-jr); font-weight:700; margin-top:3px; line-height:1.3}
+.hide{display:none !important}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms !important; animation-duration:.01ms !important}}
+</style>
+</head>
+<body>
+
+<header class="board">
+  <h1 class="board__title">でんしゃ ずかんクイズ<span class="board__sub" id="boardSub">しゃしんを よみこんでいます</span></h1>
+  <button class="board__btn" id="btnHome" hidden>やめる</button>
+  <button class="board__btn" id="btnSet">せってい</button>
+</header>
+
+<div class="wrap">
+
+  <!-- 読み込み -->
+  <section class="screen on" id="scLoad">
+    <div class="loading">
+      <b>しゃしんを あつめています</b>
+      ウィキペディアから でんしゃの しゃしんを とりよせています。
+      <div class="pbar"><i id="pbar"></i></div>
+      <div id="loadN" style="margin-top:8px;font-size:13px"></div>
+    </div>
+  </section>
+
+  <!-- ホーム -->
+  <section class="screen" id="scHome">
+    <div id="offlineNote" class="note hide">
+      しゃしんが よみこめませんでした。インターネットに つながっているか かくにんしてね。
+      しゃしんを つかわない あそび（どっちが はやい・ならべかえ・かいしゃあて）は そのまま あそべます。
+    </div>
+    <h2>あそびを えらぼう</h2>
+    <div class="menu" id="menu"></div>
+
+    <p class="section-label" style="font-size:15px;margin-top:22px">どの でんしゃで あそぶ？</p>
+    <p class="section-label">しゅるいで えらぶ</p>
+    <div class="chips" id="cats"></div>
+    <p class="section-label">ちほうで えらぶ</p>
+    <div class="chips" id="regs"></div>
+    <p class="lead" id="poolInfo" style="margin-top:10px"></p>
+  </section>
+
+  <!-- プレイ -->
+  <section class="screen" id="scPlay"></section>
+
+  <!-- 結果 -->
+  <section class="screen" id="scEnd"></section>
+
+  <!-- 図鑑 -->
+  <section class="screen" id="scZk">
+    <h2>でんしゃ ずかん</h2>
+    <p class="lead" id="zkInfo"></p>
+    <div class="zk" id="zkList"></div>
+  </section>
+</div>
+
+<!-- 設定シート -->
+<div class="sheet" id="sheet"><div class="sheet__in">
+  <h2 style="margin-top:0">せってい</h2>
+
+  <div class="row"><div class="row__l">せんたくしの かず<span class="row__s">すくないほど やさしい</span></div>
+    <div class="seg" data-seg="choices"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
+
+  <div class="row"><div class="row__l">むずかしさ<span class="row__s">にている でんしゃが まざるか</span></div>
+    <div class="seg" data-seg="level"><button data-v="1">やさしい</button><button data-v="2">ふつう</button><button data-v="3">むずかしい</button></div></div>
+
+  <div class="row"><div class="row__l">もんすう<span class="row__s">1かいで あそぶ もんだいの かず</span></div>
+    <div class="seg" data-seg="qcount"><button data-v="5">5</button><button data-v="10">10</button><button data-v="20">20</button></div></div>
+
+  <div class="row"><div class="row__l">なまえの だしかた<span class="row__s">こたえを けいしきめい・ろせんめい どちらで だすか</span></div>
+    <div class="seg" data-seg="label"><button data-v="1">けいしき</button><button data-v="2">ろせん</button><button data-v="3">りょうほう</button></div></div>
+
+  <div class="row"><div class="row__l">ふりがな<span class="row__s">なまえの よみかたを だす</span></div>
+    <div class="seg" data-seg="ruby"><button data-v="1">つける</button><button data-v="0">なし</button></div></div>
+
+  <div class="row"><div class="row__l">おと<span class="row__s">せいかい・ふせいかいの おと</span></div>
+    <div class="seg" data-seg="sound"><button data-v="1">あり</button><button data-v="0">なし</button></div></div>
+
+  <div class="row"><div class="row__l">じかん せいげん<span class="row__s">「はやおし」いがいの もんだい</span></div>
+    <div class="seg" data-seg="timer"><button data-v="1">あり</button><button data-v="0">なし</button></div></div>
+
+  <p class="note" style="margin-top:16px">
+    しゃしんと データの でどころ：日本語版ウィキペディア／ウィキメディア・コモンズ。
+    しゃしんの みぎしたの「でどころ」を おすと、その でんしゃの きじが ひらきます。
+  </p>
+  <button class="btn" id="setClose">とじる</button>
+  <button class="btn btn--ghost" id="setReset">きろくを ぜんぶ けす</button>
+</div></div>
+
+<script>
+"use strict";
+
+/* =========================================================
+   1. 車両データ
+   wiki: 日本語版ウィキペディアの記事名。この記事の代表写真を使うので
+         「名前」と「写真」が必ず対応する。
+   sp: 営業最高速度(km/h) / yr: 営業運転の開始年 / ch: 千葉県ゆかり
+   ========================================================= */
+const CAT = {
+  shinkansen:{label:"しんかんせん", color:"var(--c-shinkansen)"},
+  jr:{label:"JR ざいらいせん", color:"var(--c-jr)"},
+  major:{label:"おおて してつ", color:"var(--c-private)"},
+  subway:{label:"ちかてつ", color:"var(--c-subway)"},
+  local:{label:"ローカル・3セク", color:"var(--c-local)"},
+  tram:{label:"ろめん でんしゃ", color:"var(--c-tram)"},
+  mono:{label:"モノレール・しんこうつう", color:"var(--c-mono)"},
+  loco:{label:"きかんしゃ", color:"var(--c-loco)"},
+  tour:{label:"かんこう れっしゃ", color:"var(--c-tour)"}
+};
+const REG = {
+  hok:"ほっかいどう", toh:"とうほく", kan:"かんとう", chu:"ちゅうぶ",
+  kin:"きんき", chg:"ちゅうごく", shi:"しこく", kyu:"きゅうしゅう・おきなわ",
+  nat:"ぜんこくを はしる"
+};
+
+const DATA = [
+/* ===== 新幹線 ===== */
+{n:"0系",y:"ゼロけい",c:"shinkansen",r:"nat",op:"国鉄・JR",ln:"東海道・山陽新幹線",ly:"とうかいどう・さんようしんかんせん",sp:220,yr:1964,t:"せかいで はじめての しんかんせん。まるい「だんごっぱな」。",wiki:"新幹線0系電車"},
+{n:"100系",y:"ひゃくけい",c:"shinkansen",r:"nat",op:"国鉄・JR",ln:"東海道・山陽新幹線",ly:"とうかいどう・さんようしんかんせん",sp:230,yr:1985,t:"2かいだての しょくどうしゃが あった。",wiki:"新幹線100系電車"},
+{n:"200系",y:"にひゃくけい",c:"shinkansen",r:"toh",op:"国鉄・JR東日本",ln:"東北・上越新幹線",ly:"とうほく・じょうえつしんかんせん",sp:240,yr:1982,t:"ゆきに つよい とうほく・じょうえつの 1ばんて。",wiki:"新幹線200系電車"},
+{n:"300系",y:"さんびゃくけい",c:"shinkansen",r:"nat",op:"JR東海・JR西日本",ln:"東海道・山陽新幹線",ly:"とうかいどう・さんようしんかんせん",sp:270,yr:1992,t:"「のぞみ」が はじめて はしった しゃりょう。",wiki:"新幹線300系電車"},
+{n:"400系",y:"よんひゃくけい",c:"shinkansen",r:"toh",op:"JR東日本",ln:"山形新幹線",ly:"やまがたしんかんせん",sp:240,yr:1992,t:"はじめての ミニしんかんせん。ぎんいろの ボディ。",wiki:"新幹線400系電車"},
+{n:"500系",y:"ごひゃくけい",c:"shinkansen",r:"nat",op:"JR西日本",ln:"山陽新幹線",ly:"さんようしんかんせん",sp:300,yr:1997,t:"まるくて ながい せんとう。いまは こだま。",wiki:"新幹線500系電車"},
+{n:"700系",y:"ななひゃくけい",c:"shinkansen",r:"nat",op:"JR東海・JR西日本",ln:"東海道・山陽新幹線",ly:"とうかいどう・さんようしんかんせん",sp:285,yr:1999,t:"「カモノハシ」と よばれた かたち。",wiki:"新幹線700系電車"},
+{n:"N700系",y:"エヌななひゃくけい",c:"shinkansen",r:"nat",op:"JR東海・JR西日本",ln:"東海道・山陽新幹線",ly:"とうかいどう・さんようしんかんせん",sp:300,yr:2007,t:"カーブでも はやい しゃたいかたむけ つき。",wiki:"新幹線N700系電車"},
+{n:"N700S",y:"エヌななひゃくエス",c:"shinkansen",r:"nat",op:"JR東海",ln:"東海道・山陽新幹線",ly:"とうかいどう・さんようしんかんせん",sp:300,yr:2020,t:"Sは「Supreme=さいこう」の あたまもじ。",wiki:"新幹線N700S系電車"},
+{n:"800系",y:"はっぴゃくけい",c:"shinkansen",r:"kyu",op:"JR九州",ln:"九州新幹線",ly:"きゅうしゅうしんかんせん",sp:260,yr:2004,t:"きを つかった わふうの ないそう。",wiki:"新幹線800系電車"},
+{n:"E1系",y:"イーいちけい",c:"shinkansen",r:"kan",op:"JR東日本",ln:"上越新幹線",ly:"じょうえつしんかんせん",sp:240,yr:1994,t:"ぜんぶ 2かいだての はじめての「Max」。",wiki:"新幹線E1系電車"},
+{n:"E2系",y:"イーにけい",c:"shinkansen",r:"toh",op:"JR東日本",ln:"東北・上越新幹線",ly:"とうほく・じょうえつしんかんせん",sp:275,yr:1997,wiki:"新幹線E2系電車"},
+{n:"E3系",y:"イーさんけい",c:"shinkansen",r:"toh",op:"JR東日本",ln:"秋田・山形新幹線",ly:"あきた・やまがたしんかんせん",sp:275,yr:1997,t:"ざいらいせんにも のりいれる ミニしんかんせん。",wiki:"新幹線E3系電車"},
+{n:"E4系",y:"イーよんけい",c:"shinkansen",r:"kan",op:"JR東日本",ln:"上越新幹線",ly:"じょうえつしんかんせん",sp:240,yr:1997,t:"2かいだての Max。2021ねんに いんたい。",wiki:"新幹線E4系電車"},
+{n:"E5系・H5系",y:"イーごけい・エイチごけい",a:"はやぶさ",c:"shinkansen",r:"toh",op:"JR東日本・JR北海道",ln:"東北・北海道新幹線",ly:"とうほく・ほっかいどうしんかんせん",sp:320,yr:2011,t:"ときわグリーンの ボディ。せんとうは やく15mの ロングノーズ。",wiki:"新幹線E5系・H5系電車"},
+{n:"E6系",y:"イーろくけい",a:"こまち",c:"shinkansen",r:"toh",op:"JR東日本",ln:"秋田新幹線",ly:"あきたしんかんせん",sp:320,yr:2013,t:"あかい ミニしんかんせん。",wiki:"新幹線E6系電車"},
+{n:"E7系・W7系",y:"イーななけい・ダブリューななけい",c:"shinkansen",r:"chu",op:"JR東日本・JR西日本",ln:"北陸新幹線",ly:"ほくりくしんかんせん",sp:260,yr:2014,t:"あおと どういろの ライン。",wiki:"新幹線E7系・W7系電車"},
+{n:"E8系",y:"イーはちけい",a:"つばさ",c:"shinkansen",r:"toh",op:"JR東日本",ln:"山形新幹線",ly:"やまがたしんかんせん",sp:300,yr:2024,t:"べにばないろの ラインの あたらしい ミニしんかんせん。",wiki:"新幹線E8系電車"},
+{n:"923形 ドクターイエロー",y:"きゅうひゃくにじゅうさんがた",c:"shinkansen",r:"nat",op:"JR東海・JR西日本",ln:"東海道・山陽新幹線",ly:"とうかいどう・さんようしんかんせん",sp:270,yr:2001,t:"きいろい けんさの しんかんせん。みると しあわせに なるって!",wiki:"新幹線923形電車"},
+{n:"E926形 East i",y:"イーきゅうひゃくにじゅうろくがた",c:"shinkansen",r:"toh",op:"JR東日本",ln:"東北・上越新幹線ほか",ly:"とうほく・じょうえつしんかんせんほか",sp:275,yr:2001,t:"ひがしにほんの けんさ しんかんせん。",wiki:"新幹線E926形電車"},
+{n:"E956形 ALFA-X",y:"イーきゅうひゃくごじゅうろくがた",c:"shinkansen",r:"toh",op:"JR東日本",ln:"東北新幹線（試験）",ly:"とうほくしんかんせん",yr:2019,t:"じそく360kmを めざす しけんの しんかんせん。",wiki:"新幹線E956形電車"},
+{n:"L0系 リニア",y:"エルゼロけい",c:"shinkansen",r:"chu",op:"JR東海",ln:"山梨リニア実験線",ly:"やまなしリニアじっけんせん",yr:2013,t:"うきながら はしる ちょうでんどう リニア。じそく500km。",wiki:"L0系"},
+
+/* ===== JR北海道 ===== */
+{n:"721系",y:"ななひゃくにじゅういちけい",c:"jr",r:"hok",op:"JR北海道",ln:"函館本線・千歳線",ly:"はこだてほんせん・ちとせせん",sp:130,yr:1988,wiki:"JR北海道721系電車"},
+{n:"733系",y:"ななひゃくさんじゅうさんけい",c:"jr",r:"hok",op:"JR北海道",ln:"函館本線・学園都市線",ly:"はこだてほんせん・がくえんとしせん",sp:120,yr:2012,wiki:"JR北海道733系電車"},
+{n:"789系",y:"ななひゃくはちじゅうきゅうけい",c:"jr",r:"hok",op:"JR北海道",ln:"函館本線・千歳線",ly:"はこだてほんせん・ちとせせん",yr:2002,wiki:"JR北海道789系電車"},
+{n:"キハ283系",y:"キハにひゃくはちじゅうさんけい",c:"jr",r:"hok",op:"JR北海道",ln:"石北本線ほか",ly:"せきほくほんせんほか",sp:130,yr:1997,t:"カーブで しゃたいを かたむけて はしる。",wiki:"JR北海道キハ283系気動車"},
+{n:"キハ261系",y:"キハにひゃくろくじゅういちけい",c:"jr",r:"hok",op:"JR北海道",ln:"宗谷本線・函館本線",ly:"そうやほんせん・はこだてほんせん",sp:130,yr:1998,wiki:"JR北海道キハ261系気動車"},
+{n:"H100形 DECMO",y:"エイチひゃくがた",c:"jr",r:"hok",op:"JR北海道",ln:"函館本線ほか",ly:"はこだてほんせんほか",sp:100,yr:2019,wiki:"JR北海道H100形気動車"},
+
+/* ===== JR東日本 ===== */
+{n:"103系",y:"ひゃくさんけい",c:"jr",r:"kan",op:"国鉄",ln:"山手線・大阪環状線ほか",ly:"やまのてせん・おおさかかんじょうせんほか",sp:100,yr:1963,t:"こくてつを だいひょうする つうきん でんしゃ。",wiki:"国鉄103系電車"},
+{n:"115系",y:"ひゃくじゅうごけい",c:"jr",r:"kan",op:"国鉄",ln:"上越線・山陽本線ほか",ly:"じょうえつせん・さんようほんせんほか",sp:100,yr:1963,wiki:"国鉄115系電車"},
+{n:"185系",y:"ひゃくはちじゅうごけい",c:"jr",r:"kan",op:"国鉄",ln:"東海道線（踊り子）",ly:"とうかいどうせん",sp:110,yr:1981,t:"しろに みどりの ななめしま もよう。",wiki:"国鉄185系電車"},
+{n:"201系",y:"にひゃくいちけい",c:"jr",r:"kan",op:"国鉄",ln:"中央線・京葉線",ly:"ちゅうおうせん・けいようせん",sp:100,yr:1979,t:"はじめての しょうエネ でんしゃ。",wiki:"国鉄201系電車"},
+{n:"205系",y:"にひゃくごけい",c:"jr",r:"kan",op:"国鉄",ln:"山手線・武蔵野線ほか",ly:"やまのてせん・むさしのせんほか",sp:100,yr:1985,t:"ステンレスの ボディに なった。",wiki:"国鉄205系電車"},
+{n:"211系",y:"にひゃくじゅういちけい",c:"jr",r:"kan",op:"国鉄",ln:"東海道線・高崎線ほか",ly:"とうかいどうせん・たかさきせんほか",sp:110,yr:1985,wiki:"国鉄211系電車"},
+{n:"キハ40系",y:"キハよんじゅっけい",c:"jr",r:"nat",op:"国鉄",ln:"全国のローカル線",ly:"ぜんこくのローカルせん",sp:95,yr:1977,t:"ぜんこくで かつやくした ディーゼルカー。",wiki:"国鉄キハ40系気動車 (2代)"},
+{n:"209系",y:"にひゃくきゅうけい",c:"jr",r:"kan",op:"JR東日本",ln:"内房線・外房線",ly:"うちぼうせん・そとぼうせん",sp:110,yr:1993,ch:1,t:"「じゅうりょう はんぶん」を めざした でんしゃ。",wiki:"JR東日本209系電車"},
+{n:"255系",y:"にひゃくごじゅうごけい",a:"ビューわかしお",c:"jr",r:"kan",op:"JR東日本",ln:"内房線・外房線（わかしお）",ly:"うちぼうせん・そとぼうせん",sp:130,yr:1993,ch:1,t:"ちばの うみへ むかう きいろと あおの とっきゅう。",wiki:"JR東日本255系電車"},
+{n:"E217系",y:"イーにひゃくじゅうななけい",c:"jr",r:"kan",op:"JR東日本",ln:"総武快速線・横須賀線",ly:"そうぶかいそくせん・よこすかせん",sp:120,yr:1994,ch:1,t:"あおと クリームの ヨコスカいろ。",wiki:"JR東日本E217系電車"},
+{n:"E231系",y:"イーにひゃくさんじゅういちけい",c:"jr",r:"kan",op:"JR東日本",ln:"中央・総武各駅停車ほか",ly:"ちゅうおう・そうぶかくえきていしゃほか",sp:120,yr:2000,ch:1,wiki:"JR東日本E231系電車"},
+{n:"E233系",y:"イーにひゃくさんじゅうさんけい",c:"jr",r:"kan",op:"JR東日本",ln:"中央線・京葉線・京浜東北線",ly:"ちゅうおうせん・けいようせん・けいひんとうほくせん",sp:120,yr:2006,t:"こしょうしても はしれるよう 2じゅうの しくみ。",wiki:"JR東日本E233系電車"},
+{n:"E235系",y:"イーにひゃくさんじゅうごけい",c:"jr",r:"kan",op:"JR東日本",ln:"山手線・横須賀線",ly:"やまのてせん・よこすかせん",sp:120,yr:2015,ch:1,t:"やまのてせんの さいしんの でんしゃ。",wiki:"JR東日本E235系電車"},
+{n:"E131系",y:"イーひゃくさんじゅういちけい",c:"jr",r:"kan",op:"JR東日本",ln:"内房線・外房線・鹿島線ほか",ly:"うちぼうせん・そとぼうせん・かしませんほか",sp:100,yr:2021,ch:1,t:"ちばの ローカルせんで かつやくする 2りょう・3りょうの でんしゃ。",wiki:"JR東日本E131系電車"},
+{n:"キハE130系",y:"キハ イーひゃくさんじゅっけい",c:"jr",r:"kan",op:"JR東日本",ln:"久留里線・水郡線",ly:"くるりせん・すいぐんせん",sp:100,yr:2007,ch:1,t:"くるりせんと すいぐんせんを はしる きどうしゃ。",wiki:"JR東日本キハE130系気動車"},
+{n:"E531系",y:"イーごひゃくさんじゅういちけい",c:"jr",r:"kan",op:"JR東日本",ln:"常磐線",ly:"じょうばんせん",sp:130,yr:2005,t:"かいそくで じそく130kmを だす つうきん でんしゃ。",wiki:"JR東日本E531系電車"},
+{n:"E257系",y:"イーにひゃくごじゅうななけい",c:"jr",r:"kan",op:"JR東日本",ln:"中央線・東海道線",ly:"ちゅうおうせん・とうかいどうせん",sp:130,yr:2001,wiki:"JR東日本E257系電車"},
+{n:"E259系",y:"イーにひゃくごじゅうきゅうけい",a:"成田エクスプレス",c:"jr",r:"kan",op:"JR東日本",ln:"成田線（成田エクスプレス）",ly:"なりたせん",sp:130,yr:2009,ch:1,t:"なりたくうこうへ むかう あかと くろの とっきゅう。",wiki:"JR東日本E259系電車"},
+{n:"E261系",y:"イーにひゃくろくじゅういちけい",a:"サフィール踊り子",c:"jr",r:"kan",op:"JR東日本",ln:"伊東線・伊豆急行線",ly:"いとうせん・いずきゅうこうせん",sp:130,yr:2020,t:"ぜんしゃ グリーンしゃの ごうかな とっきゅう。",wiki:"JR東日本E261系電車"},
+{n:"E353系",y:"イーさんびゃくごじゅうさんけい",a:"あずさ・かいじ",c:"jr",r:"kan",op:"JR東日本",ln:"中央本線（あずさ・かいじ）",ly:"ちゅうおうほんせん",sp:130,yr:2017,wiki:"JR東日本E353系電車"},
+{n:"E657系",y:"イーろっぴゃくごじゅうななけい",a:"ひたち・ときわ",c:"jr",r:"kan",op:"JR東日本",ln:"常磐線（ひたち・ときわ）",ly:"じょうばんせん",sp:130,yr:2012,wiki:"JR東日本E657系電車"},
+{n:"E653系",y:"イーろっぴゃくごじゅうさんけい",c:"jr",r:"toh",op:"JR東日本",ln:"羽越本線（いなほ）",ly:"うえつほんせん",sp:130,yr:1997,wiki:"JR東日本E653系電車"},
+{n:"E655系 なごみ",y:"イーろっぴゃくごじゅうごけい",c:"jr",r:"kan",op:"JR東日本",ln:"全国（お召し列車）",ly:"ぜんこく",sp:130,yr:2007,t:"きんいろの ラインの とくべつな しゃりょう。",wiki:"JR東日本E655系電車"},
+{n:"EV-E301系 ACCUM",y:"イーブイ イーさんびゃくいちけい",c:"jr",r:"kan",op:"JR東日本",ln:"烏山線",ly:"からすやません",yr:2014,t:"でんちに ためた でんきで はしる でんしゃ。",wiki:"JR東日本EV-E301系電車"},
+{n:"701系",y:"ななひゃくいちけい",c:"jr",r:"toh",op:"JR東日本",ln:"東北本線・奥羽本線ほか",ly:"とうほくほんせん・おううほんせんほか",sp:110,yr:1993,wiki:"JR東日本701系電車"},
+{n:"E721系",y:"イーななひゃくにじゅういちけい",c:"jr",r:"toh",op:"JR東日本",ln:"東北本線ほか",ly:"とうほくほんせんほか",sp:120,yr:2006,wiki:"JR東日本E721系電車"},
+{n:"キハ110系",y:"キハひゃくじゅっけい",c:"jr",r:"toh",op:"JR東日本",ln:"八高線・釜石線ほか",ly:"はちこうせん・かまいしせんほか",sp:100,yr:1990,wiki:"JR東日本キハ110系気動車"},
+{n:"E129系",y:"イーひゃくにじゅうきゅうけい",c:"jr",r:"chu",op:"JR東日本",ln:"信越本線・越後線ほか",ly:"しんえつほんせん・えちごせんほか",sp:110,yr:2014,wiki:"JR東日本E129系電車"},
+{n:"GV-E400系",y:"ジーブイ イーよんひゃくけい",c:"jr",r:"chu",op:"JR東日本",ln:"羽越本線・磐越西線",ly:"うえつほんせん・ばんえつさいせん",yr:2019,t:"エンジンで はつでんして モーターで はしる。",wiki:"JR東日本GV-E400系気動車"},
+
+/* ===== JR東海 ===== */
+{n:"313系",y:"さんびゃくじゅうさんけい",c:"jr",r:"chu",op:"JR東海",ln:"東海道本線・中央本線",ly:"とうかいどうほんせん・ちゅうおうほんせん",sp:130,yr:1999,wiki:"JR東海313系電車"},
+{n:"315系",y:"さんびゃくじゅうごけい",c:"jr",r:"chu",op:"JR東海",ln:"中央本線・東海道本線",ly:"ちゅうおうほんせん・とうかいどうほんせん",sp:130,yr:2021,wiki:"JR東海315系電車"},
+{n:"373系",y:"さんびゃくななじゅうさんけい",c:"jr",r:"chu",op:"JR東海",ln:"身延線・飯田線",ly:"みのぶせん・いいだせん",sp:120,yr:1995,wiki:"JR東海373系電車"},
+{n:"383系",y:"さんびゃくはちじゅうさんけい",a:"しなの",c:"jr",r:"chu",op:"JR東海",ln:"中央本線（しなの）",ly:"ちゅうおうほんせん",sp:130,yr:1994,wiki:"JR東海383系電車"},
+{n:"キハ85系",y:"キハはちじゅうごけい",c:"jr",r:"chu",op:"JR東海",ln:"高山本線・紀勢本線",ly:"たかやまほんせん・きせいほんせん",sp:120,yr:1989,t:"「ワイドビュー」の おおきな まど。",wiki:"JR東海キハ85系気動車"},
+{n:"HC85系",y:"エイチシーはちじゅうごけい",c:"jr",r:"chu",op:"JR東海",ln:"高山本線（ひだ）",ly:"たかやまほんせん",sp:120,yr:2022,t:"ハイブリッドの とっきゅう「ひだ」。",wiki:"JR東海HC85系気動車"},
+
+/* ===== JR西日本 ===== */
+{n:"117系",y:"ひゃくじゅうななけい",c:"jr",r:"kin",op:"国鉄",ln:"東海道本線・山陽本線",ly:"とうかいどうほんせん・さんようほんせん",sp:115,yr:1979,wiki:"国鉄117系電車"},
+{n:"381系",y:"さんびゃくはちじゅういちけい",c:"jr",r:"chg",op:"国鉄",ln:"伯備線（やくも）",ly:"はくびせん",sp:120,yr:1973,t:"にっぽん はじめての しぜん しゃたいかたむけ とっきゅう。",wiki:"国鉄381系電車"},
+{n:"223系",y:"にひゃくにじゅうさんけい",c:"jr",r:"kin",op:"JR西日本",ln:"東海道・山陽本線（新快速）",ly:"とうかいどう・さんようほんせん",sp:130,yr:1994,wiki:"JR西日本223系電車"},
+{n:"225系",y:"にひゃくにじゅうごけい",c:"jr",r:"kin",op:"JR西日本",ln:"東海道・山陽本線（新快速）",ly:"とうかいどう・さんようほんせん",sp:130,yr:2010,wiki:"JR西日本225系電車"},
+{n:"227系",y:"にひゃくにじゅうななけい",c:"jr",r:"chg",op:"JR西日本",ln:"山陽本線・呉線",ly:"さんようほんせん・くれせん",sp:110,yr:2014,t:"レッドウィングと よばれる あかい でんしゃ。",wiki:"JR西日本227系電車"},
+{n:"281系",y:"にひゃくはちじゅういちけい",a:"はるか",c:"jr",r:"kin",op:"JR西日本",ln:"関西空港線（はるか）",ly:"かんさいくうこうせん",sp:130,yr:1994,t:"かんさいくうこうへ むかう とっきゅう。",wiki:"JR西日本281系電車"},
+{n:"285系 サンライズ",y:"にひゃくはちじゅうごけい",c:"jr",r:"nat",op:"JR西日本・JR東海",ln:"東海道本線（サンライズ）",ly:"とうかいどうほんせん",sp:130,yr:1998,t:"いま ただひとつ のこる ていきの しんだい とっきゅう。",wiki:"JR西日本285系電車"},
+{n:"287系",y:"にひゃくはちじゅうななけい",c:"jr",r:"kin",op:"JR西日本",ln:"福知山線・紀勢本線",ly:"ふくちやません・きせいほんせん",sp:130,yr:2010,wiki:"JR西日本287系電車"},
+{n:"321系",y:"さんびゃくにじゅういちけい",c:"jr",r:"kin",op:"JR西日本",ln:"JR神戸線・JR京都線",ly:"ジェイアールこうべせん・きょうとせん",sp:120,yr:2005,wiki:"JR西日本321系電車"},
+{n:"521系",y:"ごひゃくにじゅういちけい",c:"jr",r:"chu",op:"JR西日本",ln:"北陸本線・小浜線",ly:"ほくりくほんせん・おばません",sp:120,yr:2006,wiki:"JR西日本521系電車"},
+{n:"683系",y:"ろっぴゃくはちじゅうさんけい",a:"サンダーバード",c:"jr",r:"kin",op:"JR西日本",ln:"北陸本線（サンダーバード）",ly:"ほくりくほんせん",sp:130,yr:2001,wiki:"JR西日本683系電車"},
+{n:"273系 やくも",y:"にひゃくななじゅうさんけい",c:"jr",r:"chg",op:"JR西日本",ln:"伯備線（やくも）",ly:"はくびせん",sp:120,yr:2024,t:"やくもの あたらしい しゃたいかたむけ とっきゅう。",wiki:"JR西日本273系電車"},
+{n:"キハ187系",y:"キハひゃくはちじゅうななけい",c:"jr",r:"chg",op:"JR西日本",ln:"山陰本線（スーパーおき）",ly:"さんいんほんせん",sp:120,yr:2001,wiki:"JR西日本キハ187系気動車"},
+
+/* ===== JR四国 ===== */
+{n:"8000系",y:"はっせんけい",c:"jr",r:"shi",op:"JR四国",ln:"予讃線（しおかぜ）",ly:"よさんせん",sp:130,yr:1992,wiki:"JR四国8000系電車"},
+{n:"8600系",y:"はっせんろっぴゃくけい",c:"jr",r:"shi",op:"JR四国",ln:"予讃線（いしづち）",ly:"よさんせん",sp:130,yr:2014,t:"じょうききかんしゃを イメージした まるい かお。",wiki:"JR四国8600系電車"},
+{n:"7000系",y:"ななせんけい",c:"jr",r:"shi",op:"JR四国",ln:"予讃線",ly:"よさんせん",sp:110,yr:1990,wiki:"JR四国7000系電車"},
+{n:"2000系",y:"にせんけい",c:"jr",r:"shi",op:"JR四国",ln:"土讃線（南風）",ly:"どさんせん",sp:120,yr:1989,t:"せかいで はじめての しんりがた しゃたいかたむけ きどうしゃ。",wiki:"JR四国2000系気動車"},
+{n:"2700系",y:"にせんななひゃくけい",c:"jr",r:"shi",op:"JR四国",ln:"土讃線・高徳線",ly:"どさんせん・こうとくせん",sp:120,yr:2019,wiki:"JR四国2700系気動車"},
+{n:"キハ185系",y:"キハひゃくはちじゅうごけい",c:"jr",r:"shi",op:"国鉄",ln:"徳島線・牟岐線ほか",ly:"とくしません・むぎせんほか",sp:110,yr:1986,wiki:"国鉄キハ185系気動車"},
+
+/* ===== JR九州 ===== */
+{n:"783系",y:"ななひゃくはちじゅうさんけい",a:"ハイパーサルーン",c:"jr",r:"kyu",op:"JR九州",ln:"鹿児島本線・長崎本線",ly:"かごしまほんせん・ながさきほんせん",sp:130,yr:1988,wiki:"JR九州783系電車"},
+{n:"787系",y:"ななひゃくはちじゅうななけい",c:"jr",r:"kyu",op:"JR九州",ln:"鹿児島本線（きりしま）",ly:"かごしまほんせん",sp:130,yr:1992,t:"くろメタリックの ボディ。",wiki:"JR九州787系電車"},
+{n:"883系",y:"はっぴゃくはちじゅうさんけい",a:"ソニック",c:"jr",r:"kyu",op:"JR九州",ln:"日豊本線（ソニック）",ly:"にっぽうほんせん",sp:130,yr:1995,t:"あおい ボディと まるい かおが とくちょう。",wiki:"JR九州883系電車"},
+{n:"885系",y:"はっぴゃくはちじゅうごけい",a:"かもめ・ソニック",c:"jr",r:"kyu",op:"JR九州",ln:"長崎本線・日豊本線",ly:"ながさきほんせん・にっぽうほんせん",sp:130,yr:2000,t:"しろい ボディの かたむく とっきゅう。",wiki:"JR九州885系電車"},
+{n:"811系",y:"はっぴゃくじゅういちけい",c:"jr",r:"kyu",op:"JR九州",ln:"鹿児島本線",ly:"かごしまほんせん",sp:120,yr:1989,wiki:"JR九州811系電車"},
+{n:"813系",y:"はっぴゃくじゅうさんけい",c:"jr",r:"kyu",op:"JR九州",ln:"鹿児島本線",ly:"かごしまほんせん",sp:120,yr:1994,wiki:"JR九州813系電車"},
+{n:"817系",y:"はっぴゃくじゅうななけい",c:"jr",r:"kyu",op:"JR九州",ln:"鹿児島本線・日豊本線ほか",ly:"かごしまほんせん・にっぽうほんせんほか",sp:120,yr:2001,wiki:"JR九州817系電車"},
+{n:"819系 DENCHA",y:"はっぴゃくじゅうきゅうけい",c:"jr",r:"kyu",op:"JR九州",ln:"若松線・香椎線",ly:"わかまつせん・かしいせん",yr:2016,t:"でんちで はしる エコな でんしゃ。",wiki:"JR九州819系電車"},
+{n:"キハ200系",y:"キハにひゃくけい",c:"jr",r:"kyu",op:"JR九州",ln:"三角線・日豊本線ほか",ly:"みすみせん・にっぽうほんせんほか",sp:110,yr:1991,wiki:"JR九州キハ200系気動車"},
+{n:"YC1系",y:"ワイシーいちけい",c:"jr",r:"kyu",op:"JR九州",ln:"大村線・長崎本線",ly:"おおむらせん・ながさきほんせん",yr:2020,wiki:"JR九州YC1系気動車"},
+
+/* ===== 機関車 ===== */
+{n:"D51形",y:"デーごじゅういちがた",a:"デゴイチ",c:"loco",r:"nat",op:"国鉄",ln:"山口線（SLやまぐち号）",ly:"やまぐちせん",sp:85,yr:1936,t:"いちばん たくさん つくられた じょうききかんしゃ。",wiki:"国鉄D51形蒸気機関車"},
+{n:"C57形",y:"シーごじゅうななかた",a:"貴婦人",c:"loco",r:"nat",op:"国鉄",ln:"磐越西線（ばんえつ物語）",ly:"ばんえつさいせん",sp:100,yr:1937,t:"ほそい ボイラーが うつくしい。",wiki:"国鉄C57形蒸気機関車"},
+{n:"C62形",y:"シーろくじゅうにがた",c:"loco",r:"nat",op:"国鉄",ln:"東海道本線・函館本線",ly:"とうかいどうほんせん・はこだてほんせん",sp:100,yr:1948,t:"にっぽん さいだいの きゃくしゃよう じょうききかんしゃ。",wiki:"国鉄C62形蒸気機関車"},
+{n:"C61形",y:"シーろくじゅういちがた",c:"loco",r:"nat",op:"国鉄",ln:"上越線・信越本線",ly:"じょうえつせん・しんえつほんせん",yr:1947,wiki:"国鉄C61形蒸気機関車"},
+{n:"C58形",y:"シーごじゅうはちがた",c:"loco",r:"kan",op:"国鉄",ln:"秩父鉄道（パレオエクスプレス）",ly:"ちちぶてつどう",yr:1938,t:"パレオエクスプレスを ひく SL。",wiki:"国鉄C58形蒸気機関車"},
+{n:"C56形",y:"シーごじゅうろくがた",a:"ポニー",c:"loco",r:"nat",op:"国鉄",ln:"大井川鐵道ほか",ly:"おおいがわてつどうほか",yr:1935,wiki:"国鉄C56形蒸気機関車"},
+{n:"C11形",y:"シーじゅういちがた",c:"loco",r:"nat",op:"国鉄",ln:"大井川鐵道・東武鬼怒川線",ly:"おおいがわてつどう・とうぶきぬがわせん",sp:85,yr:1932,t:"タンクしきの ちいさな SL。",wiki:"国鉄C11形蒸気機関車"},
+{n:"8620形",y:"はちろくにまるがた",a:"ハチロク",c:"loco",r:"nat",op:"国鉄",ln:"肥薩線・鹿児島本線",ly:"ひさつせん・かごしまほんせん",yr:1914,t:"100ねん いじょう まえに つくられた SL。",wiki:"国鉄8620形蒸気機関車"},
+{n:"EF65形",y:"イーエフろくじゅうごがた",c:"loco",r:"nat",op:"国鉄",ln:"東海道本線・山陽本線",ly:"とうかいどうほんせん・さんようほんせん",sp:110,yr:1965,wiki:"国鉄EF65形電気機関車"},
+{n:"EF66形",y:"イーエフろくじゅうろくがた",c:"loco",r:"nat",op:"国鉄",ln:"東海道本線・山陽本線",ly:"とうかいどうほんせん・さんようほんせん",sp:110,yr:1968,t:"パワフルな こうそく かもつよう。",wiki:"国鉄EF66形電気機関車"},
+{n:"EF64形",y:"イーエフろくじゅうよんがた",c:"loco",r:"chu",op:"国鉄",ln:"中央本線・篠ノ井線",ly:"ちゅうおうほんせん・しののいせん",yr:1964,t:"やまの さかみちが とくいな きかんしゃ。",wiki:"国鉄EF64形電気機関車"},
+{n:"EF63形",y:"イーエフろくじゅうさんがた",c:"loco",r:"kan",op:"国鉄",ln:"信越本線（碓氷峠）",ly:"しんえつほんせん",yr:1962,t:"きゅうな うすいとうげを おしあげた きかんしゃ。",wiki:"国鉄EF63形電気機関車"},
+{n:"EF81形",y:"イーエフはちじゅういちがた",c:"loco",r:"nat",op:"国鉄",ln:"日本海縦貫線・常磐線",ly:"にほんかいじゅうかんせん・じょうばんせん",sp:110,yr:1968,t:"3しゅるいの でんきで はしれる。",wiki:"国鉄EF81形電気機関車"},
+{n:"ED75形",y:"イーディーななじゅうごがた",c:"loco",r:"toh",op:"国鉄",ln:"東北本線",ly:"とうほくほんせん",yr:1963,wiki:"国鉄ED75形電気機関車"},
+{n:"DD51形",y:"ディーディーごじゅういちがた",c:"loco",r:"nat",op:"国鉄",ln:"全国の非電化路線",ly:"ぜんこくのひでんかろせん",sp:95,yr:1962,t:"まんなかに うんてんしつが ある ディーゼル きかんしゃ。",wiki:"国鉄DD51形ディーゼル機関車"},
+{n:"DE10形",y:"ディーイーじゅうがた",c:"loco",r:"nat",op:"国鉄",ln:"全国（入換・ローカル線）",ly:"ぜんこく",yr:1966,t:"うんてんしつが かたよった かたち。",wiki:"国鉄DE10形ディーゼル機関車"},
+{n:"EF210形 桃太郎",y:"イーエフにひゃくじゅうがた ももたろう",c:"loco",r:"nat",op:"JR貨物",ln:"東海道本線・山陽本線（貨物）",ly:"とうかいどうほんせん・さんようほんせん",sp:110,yr:1996,t:"いまの かもつれっしゃの しゅやく。",wiki:"JR貨物EF210形電気機関車"},
+{n:"EH500形 金太郎",y:"イーエイチごひゃくがた きんたろう",c:"loco",r:"nat",op:"JR貨物",ln:"東北本線・海峡線（貨物）",ly:"とうほくほんせん・かいきょうせん",sp:110,yr:1997,t:"2りょうが つながった ながい きかんしゃ。",wiki:"JR貨物EH500形電気機関車"},
+{n:"EH200形 ブルーサンダー",y:"イーエイチにひゃくがた",c:"loco",r:"chu",op:"JR貨物",ln:"中央本線・上越線（貨物）",ly:"ちゅうおうほんせん・じょうえつせん",yr:2001,wiki:"JR貨物EH200形電気機関車"},
+{n:"EF510形",y:"イーエフごひゃくじゅうがた",a:"レッドサンダー",c:"loco",r:"nat",op:"JR貨物",ln:"日本海縦貫線（貨物）",ly:"にほんかいじゅうかんせん",sp:110,yr:2002,wiki:"JR貨物EF510形電気機関車"},
+{n:"DF200形",y:"ディーエフにひゃくがた",a:"レッドベア",c:"loco",r:"hok",op:"JR貨物",ln:"函館本線・室蘭本線（貨物）",ly:"はこだてほんせん・むろらんほんせん",yr:1992,t:"ほっかいどうの かもつを ひく おおきな ディーゼル。",wiki:"JR貨物DF200形ディーゼル機関車"},
+{n:"DD200形",y:"ディーディーにひゃくがた",c:"loco",r:"nat",op:"JR貨物",ln:"全国の貨物線",ly:"ぜんこくのかもつせん",yr:2017,wiki:"JR貨物DD200形ディーゼル機関車"},
+{n:"HD300形",y:"エイチディーさんびゃくがた",c:"loco",r:"nat",op:"JR貨物",ln:"全国の貨物駅",ly:"ぜんこくのかもつえき",sp:45,yr:2010,t:"かもつえきで かしゃを いれかえる ハイブリッド きかんしゃ。",wiki:"JR貨物HD300形機関車"},
+
+/* ===== 大手私鉄 ===== */
+{n:"東武100系 スペーシア",y:"とうぶ ひゃくけい",c:"major",r:"kan",op:"東武鉄道",ln:"東武日光線（スペーシア）",ly:"とうぶにっこうせん",sp:120,yr:1990,wiki:"東武100系電車"},
+{n:"東武N100系 スペーシアX",y:"とうぶ エヌひゃくけい",c:"major",r:"kan",op:"東武鉄道",ln:"東武日光線（スペーシアX）",ly:"とうぶにっこうせん",sp:120,yr:2023,t:"にっこうの しゃじの かたちを イメージした かお。",wiki:"東武N100系電車"},
+{n:"東武500系 リバティ",y:"とうぶ ごひゃくけい",c:"major",r:"kan",op:"東武鉄道",ln:"東武スカイツリーラインほか",ly:"とうぶスカイツリーラインほか",sp:120,yr:2017,t:"とちゅうで きりはなして べつの ほうこうへ いける。",wiki:"東武500系電車"},
+{n:"東武200系 りょうもう",y:"とうぶ にひゃくけい",c:"major",r:"kan",op:"東武鉄道",ln:"東武伊勢崎線（りょうもう）",ly:"とうぶいせさきせん",sp:120,yr:1990,wiki:"東武200系電車"},
+{n:"東武50000系",y:"とうぶ ごまんけい",c:"major",r:"kan",op:"東武鉄道",ln:"東武東上線",ly:"とうぶとうじょうせん",yr:2004,wiki:"東武50000系電車"},
+{n:"西武001系 Laview",y:"せいぶ ぜろぜろいちけい",c:"major",r:"kan",op:"西武鉄道",ln:"西武池袋線・秩父線",ly:"せいぶいけぶくろせん・ちちぶせん",sp:105,yr:2019,t:"まんまるの まえめんと おおきな まど。",wiki:"西武001系電車"},
+{n:"西武10000系",y:"せいぶ いちまんけい",a:"ニューレッドアロー",c:"major",r:"kan",op:"西武鉄道",ln:"西武池袋線・新宿線",ly:"せいぶいけぶくろせん・しんじゅくせん",sp:105,yr:1993,wiki:"西武10000系電車"},
+{n:"西武40000系",y:"せいぶ よんまんけい",c:"major",r:"kan",op:"西武鉄道",ln:"西武池袋線・新宿線",ly:"せいぶいけぶくろせん・しんじゅくせん",yr:2017,t:"ロングシートと クロスシートが かわる。",wiki:"西武40000系電車"},
+{n:"西武2000系",y:"せいぶ にせんけい",c:"major",r:"kan",op:"西武鉄道",ln:"西武新宿線",ly:"せいぶしんじゅくせん",yr:1977,wiki:"西武2000系電車"},
+{n:"京成AE形 スカイライナー",y:"けいせい エーイーがた",c:"major",r:"kan",op:"京成電鉄",ln:"成田スカイアクセス線",ly:"なりたスカイアクセスせん",sp:160,yr:2010,ch:1,t:"ざいらいせんで にっぽん さいそくの じそく160km。",wiki:"京成AE形電車 (2代)"},
+{n:"京成3100形",y:"けいせい さんぜんひゃくがた",c:"major",r:"kan",op:"京成電鉄",ln:"成田スカイアクセス線",ly:"なりたスカイアクセスせん",sp:120,yr:2019,ch:1,t:"オレンジの アクセスとっきゅうよう しゃりょう。",wiki:"京成3100形電車 (2代)"},
+{n:"京成3000形",y:"けいせい さんぜんがた",c:"major",r:"kan",op:"京成電鉄",ln:"京成本線・千葉線",ly:"けいせいほんせん・ちばせん",yr:2003,ch:1,wiki:"京成3000形電車 (2代)"},
+{n:"京王5000系",y:"けいおう ごせんけい",a:"京王ライナー",c:"major",r:"kan",op:"京王電鉄",ln:"京王線・相模原線",ly:"けいおうせん・さがみはらせん",yr:2017,wiki:"京王5000系電車 (2代)"},
+{n:"京王8000系",y:"けいおう はっせんけい",c:"major",r:"kan",op:"京王電鉄",ln:"京王線・高尾線",ly:"けいおうせん・たかおせん",yr:1992,wiki:"京王8000系電車"},
+{n:"京王1000系",y:"けいおう せんけい",c:"major",r:"kan",op:"京王電鉄",ln:"井の頭線",ly:"いのかしらせん",yr:1996,t:"へんせいごとに いろが ちがう レインボーカラー。",wiki:"京王1000系電車 (2代)"},
+{n:"小田急70000形 GSE",y:"おだきゅう ななまんがた",c:"major",r:"kan",op:"小田急電鉄",ln:"小田急小田原線（ロマンスカー）",ly:"おだきゅうおだわらせん",sp:110,yr:2018,t:"ばら色の てんぼうせきつき ロマンスカー。",wiki:"小田急70000形電車"},
+{n:"小田急50000形 VSE",y:"おだきゅう ごまんがた",c:"major",r:"kan",op:"小田急電鉄",ln:"小田急小田原線（ロマンスカー）",ly:"おだきゅうおだわらせん",sp:110,yr:2005,t:"しろい れんせつの ロマンスカー。2023ねん いんたい。",wiki:"小田急50000形電車"},
+{n:"小田急60000形 MSE",y:"おだきゅう ろくまんがた",c:"major",r:"kan",op:"小田急電鉄",ln:"小田急小田原線・千代田線",ly:"おだきゅうおだわらせん・ちよだせん",sp:110,yr:2008,t:"ちかてつにも はいる あおい ロマンスカー。",wiki:"小田急60000形電車"},
+{n:"小田急30000形 EXE",y:"おだきゅう さんまんがた",c:"major",r:"kan",op:"小田急電鉄",ln:"小田急小田原線（ロマンスカー）",ly:"おだきゅうおだわらせん",yr:1996,wiki:"小田急30000形電車"},
+{n:"小田急5000形",y:"おだきゅう ごせんがた",c:"major",r:"kan",op:"小田急電鉄",ln:"小田急小田原線",ly:"おだきゅうおだわらせん",yr:2020,wiki:"小田急5000形電車 (2代)"},
+{n:"東急5050系",y:"とうきゅう ごぜんごじゅっけい",c:"major",r:"kan",op:"東急電鉄",ln:"東急東横線",ly:"とうきゅうとうよこせん",sp:110,yr:2004,wiki:"東急5050系電車"},
+{n:"東急2020系",y:"とうきゅう にせんにじゅっけい",c:"major",r:"kan",op:"東急電鉄",ln:"東急田園都市線",ly:"とうきゅうでんえんとしせん",yr:2018,wiki:"東急2020系電車"},
+{n:"東急5000系",y:"とうきゅう ごせんけい",c:"major",r:"kan",op:"東急電鉄",ln:"東急田園都市線・東横線",ly:"とうきゅうでんえんとしせん・とうよこせん",yr:2002,wiki:"東急5000系電車 (2代)"},
+{n:"京急2100形",y:"けいきゅう にせんひゃくがた",c:"major",r:"kan",op:"京浜急行電鉄",ln:"京急本線・久里浜線",ly:"けいきゅうほんせん・くりはません",sp:120,yr:1998,t:"はしるとき「ドレミファ」と なる モーターで ゆうめいだった。",wiki:"京急2100形電車"},
+{n:"京急1000形",y:"けいきゅう せんがた",c:"major",r:"kan",op:"京浜急行電鉄",ln:"京急本線・空港線",ly:"けいきゅうほんせん・くうこうせん",sp:120,yr:2002,wiki:"京急1000形電車 (2代)"},
+{n:"京急600形",y:"けいきゅう ろっぴゃくがた",c:"major",r:"kan",op:"京浜急行電鉄",ln:"京急本線・空港線",ly:"けいきゅうほんせん・くうこうせん",yr:1994,wiki:"京急600形電車 (4代)"},
+{n:"相鉄12000系",y:"そうてつ いちまんにせんけい",c:"major",r:"kan",op:"相模鉄道",ln:"相鉄本線・JR直通線",ly:"そうてつほんせん・ジェイアールちょくつうせん",yr:2019,t:"ヨコハマネイビーブルーの こんいろ ボディ。",wiki:"相鉄12000系電車"},
+{n:"相鉄20000系",y:"そうてつ にまんけい",c:"major",r:"kan",op:"相模鉄道",ln:"相鉄本線・東急新横浜線",ly:"そうてつほんせん・とうきゅうしんよこはません",yr:2018,wiki:"相鉄20000系電車"},
+{n:"名鉄2000系 ミュースカイ",y:"めいてつ にせんけい",c:"major",r:"chu",op:"名古屋鉄道",ln:"名鉄空港線（ミュースカイ）",ly:"めいてつくうこうせん",sp:120,yr:2004,t:"ちゅうぶくうこうへ いく あおい とっきゅう。",wiki:"名鉄2000系電車"},
+{n:"名鉄1000系 パノラマsuper",y:"めいてつ せんけい",c:"major",r:"chu",op:"名古屋鉄道",ln:"名鉄名古屋本線",ly:"めいてつなごやほんせん",yr:1988,wiki:"名鉄1000系電車"},
+{n:"名鉄7000系 パノラマカー",y:"めいてつ ななせんけい",c:"major",r:"chu",op:"名古屋鉄道",ln:"名鉄名古屋本線",ly:"めいてつなごやほんせん",sp:110,yr:1961,t:"いちばんまえが てんぼうせきの あかい でんしゃ。",wiki:"名鉄7000系電車"},
+{n:"名鉄9500系",y:"めいてつ きゅうせんごひゃくけい",c:"major",r:"chu",op:"名古屋鉄道",ln:"名鉄名古屋本線",ly:"めいてつなごやほんせん",yr:2019,wiki:"名鉄9500系電車"},
+{n:"近鉄50000系 しまかぜ",y:"きんてつ ごまんけい",c:"major",r:"kin",op:"近畿日本鉄道",ln:"近鉄山田線・鳥羽線・志摩線",ly:"きんてつやまだせん・とばせん・しません",sp:130,yr:2013,t:"いせしまへ むかう ごうかな かんこう とっきゅう。",wiki:"近鉄50000系電車"},
+{n:"近鉄80000系 ひのとり",y:"きんてつ はちまんけい",c:"major",r:"kin",op:"近畿日本鉄道",ln:"近鉄名古屋線・大阪線",ly:"きんてつなごやせん・おおさかせん",sp:130,yr:2020,t:"メタリックな あかの ボディ。",wiki:"近鉄80000系電車"},
+{n:"近鉄21000系 アーバンライナー",y:"きんてつ にまんいっせんけい",c:"major",r:"kin",op:"近畿日本鉄道",ln:"近鉄名古屋線・大阪線",ly:"きんてつなごやせん・おおさかせん",sp:130,yr:1988,wiki:"近鉄21000系電車"},
+{n:"近鉄23000系 伊勢志摩ライナー",y:"きんてつ にまんさんぜんけい",c:"major",r:"kin",op:"近畿日本鉄道",ln:"近鉄志摩線・山田線",ly:"きんてつしません・やまだせん",yr:1994,wiki:"近鉄23000系電車"},
+{n:"南海50000系 ラピート",y:"なんかい ごまんけい",c:"major",r:"kin",op:"南海電気鉄道",ln:"南海空港線（ラピート）",ly:"なんかいくうこうせん",sp:120,yr:1994,t:"てつわんアトムみたいな まるい まど。",wiki:"南海50000系電車"},
+{n:"南海12000系",y:"なんかい いちまんにせんけい",a:"サザンプレミアム",c:"major",r:"kin",op:"南海電気鉄道",ln:"南海本線（サザン）",ly:"なんかいほんせん",yr:2011,wiki:"南海12000系電車"},
+{n:"南海8300系",y:"なんかい はっせんさんびゃくけい",c:"major",r:"kin",op:"南海電気鉄道",ln:"南海本線・高野線",ly:"なんかいほんせん・こうやせん",yr:2015,wiki:"南海8300系電車"},
+{n:"京阪8000系",y:"けいはん はっせんけい",c:"major",r:"kin",op:"京阪電気鉄道",ln:"京阪本線",ly:"けいはんほんせん",yr:1989,t:"2かいだての しゃりょうが つながる とっきゅう。",wiki:"京阪8000系電車"},
+{n:"京阪3000系",y:"けいはん さんぜんけい",c:"major",r:"kin",op:"京阪電気鉄道",ln:"京阪本線・鴨東線",ly:"けいはんほんせん・おうとうせん",yr:2008,wiki:"京阪3000系電車 (2代)"},
+{n:"阪急9300系",y:"はんきゅう きゅうせんさんびゃくけい",c:"major",r:"kin",op:"阪急電鉄",ln:"阪急京都本線",ly:"はんきゅうきょうとほんせん",sp:115,yr:2003,t:"マルーン(あずきいろ)の ボディが とくちょう。",wiki:"阪急9300系電車"},
+{n:"阪急1000系",y:"はんきゅう せんけい",c:"major",r:"kin",op:"阪急電鉄",ln:"阪急神戸本線・宝塚本線",ly:"はんきゅうこうべほんせん・たからづかほんせん",yr:2013,wiki:"阪急1000系電車 (2代)"},
+{n:"阪急6300系",y:"はんきゅう ろくせんさんびゃくけい",c:"major",r:"kin",op:"阪急電鉄",ln:"阪急京都本線・嵐山線",ly:"はんきゅうきょうとほんせん・あらしやません",yr:1975,wiki:"阪急6300系電車"},
+{n:"阪神1000系",y:"はんしん せんけい",c:"major",r:"kin",op:"阪神電気鉄道",ln:"阪神本線・近鉄奈良線",ly:"はんしんほんせん・きんてつならせん",yr:2007,wiki:"阪神1000系電車"},
+{n:"阪神5700系",y:"はんしん ごせんななひゃくけい",a:"ジェット・シルバー",c:"major",r:"kin",op:"阪神電気鉄道",ln:"阪神本線",ly:"はんしんほんせん",yr:2015,t:"かそくが とても はやい ふつうでんしゃ。",wiki:"阪神5700系電車"},
+{n:"西鉄9000形",y:"にしてつ きゅうせんがた",c:"major",r:"kyu",op:"西日本鉄道",ln:"西鉄天神大牟田線",ly:"にしてつてんじんおおむたせん",yr:2017,wiki:"西鉄9000形電車"},
+{n:"西鉄3000形",y:"にしてつ さんぜんがた",c:"major",r:"kyu",op:"西日本鉄道",ln:"西鉄天神大牟田線・太宰府線",ly:"にしてつてんじんおおむたせん・だざいふせん",yr:2006,wiki:"西鉄3000形電車"},
+{n:"山陽電鉄6000系",y:"さんようでんてつ ろくせんけい",c:"major",r:"kin",op:"山陽電気鉄道",ln:"山陽電鉄本線",ly:"さんようでんてつほんせん",yr:2016,wiki:"山陽電気鉄道6000系電車"},
+{n:"新京成80000形",y:"しんけいせい はちまんがた",c:"major",r:"kan",op:"新京成電鉄",ln:"新京成線",ly:"しんけいせいせん",yr:2019,ch:1,t:"ちばを はしる ピンクの でんしゃ。",wiki:"新京成80000形電車"},
+{n:"北総7500形",y:"ほくそう ななせんごひゃくがた",c:"major",r:"kan",op:"北総鉄道",ln:"北総線",ly:"ほくそうせん",sp:120,yr:2006,ch:1,wiki:"北総鉄道7500形電車"},
+{n:"東葉高速2000系",y:"とうようこうそく にせんけい",c:"major",r:"kan",op:"東葉高速鉄道",ln:"東葉高速線",ly:"とうようこうそくせん",yr:2004,ch:1,t:"にしふなばしから とうようかつただいへ。とうざいせんに のりいれる。",wiki:"東葉高速鉄道2000系電車"},
+{n:"北大阪急行9000形",y:"きたおおさかきゅうこう きゅうせんがた",c:"major",r:"kin",op:"北大阪急行電鉄",ln:"北大阪急行南北線・御堂筋線",ly:"きたおおさかきゅうこうなんぼくせん・みどうすじせん",yr:2014,wiki:"北大阪急行電鉄9000形電車"},
+
+/* ===== 地下鉄 ===== */
+{n:"東京メトロ1000系",y:"とうきょうメトロ せんけい",c:"subway",r:"kan",op:"東京メトロ",ln:"銀座線",ly:"ぎんざせん",sp:65,yr:2012,t:"にっぽんで いちばん ふるい ちかてつの せん。",wiki:"東京メトロ1000系電車"},
+{n:"東京メトロ2000系",y:"とうきょうメトロ にせんけい",c:"subway",r:"kan",op:"東京メトロ",ln:"丸ノ内線",ly:"まるのうちせん",sp:75,yr:2019,wiki:"東京メトロ2000系電車"},
+{n:"東京メトロ13000系",y:"とうきょうメトロ いちまんさんぜんけい",c:"subway",r:"kan",op:"東京メトロ",ln:"日比谷線",ly:"ひびやせん",yr:2016,wiki:"東京メトロ13000系電車"},
+{n:"東京メトロ10000系",y:"とうきょうメトロ いちまんけい",c:"subway",r:"kan",op:"東京メトロ",ln:"有楽町線・副都心線",ly:"ゆうらくちょうせん・ふくとしんせん",yr:2006,wiki:"東京メトロ10000系電車"},
+{n:"東京メトロ16000系",y:"とうきょうメトロ いちまんろくせんけい",c:"subway",r:"kan",op:"東京メトロ",ln:"千代田線",ly:"ちよだせん",yr:2010,wiki:"東京メトロ16000系電車"},
+{n:"東京メトロ17000系",y:"とうきょうメトロ いちまんななせんけい",c:"subway",r:"kan",op:"東京メトロ",ln:"有楽町線・副都心線",ly:"ゆうらくちょうせん・ふくとしんせん",sp:110,yr:2021,wiki:"東京メトロ17000系電車"},
+{n:"東京メトロ18000系",y:"とうきょうメトロ いちまんはっせんけい",c:"subway",r:"kan",op:"東京メトロ",ln:"半蔵門線",ly:"はんぞうもんせん",sp:110,yr:2021,wiki:"東京メトロ18000系電車"},
+{n:"都営6500形",y:"とえい ろくせんごひゃくがた",c:"subway",r:"kan",op:"東京都交通局",ln:"都営三田線",ly:"とえいみたせん",yr:2022,t:"しかくい かおの あたらしい ちかてつ。",wiki:"東京都交通局6500形電車"},
+{n:"都営12-600形",y:"とえい じゅうにの ろっぴゃくがた",c:"subway",r:"kan",op:"東京都交通局",ln:"都営大江戸線",ly:"とえいおおえどせん",yr:2011,t:"リニアモーターで はしる ちいさな ちかてつ。",wiki:"東京都交通局12-600形電車"},
+{n:"横浜市営3000形",y:"よこはましえい さんぜんがた",c:"subway",r:"kan",op:"横浜市交通局",ln:"ブルーライン",ly:"ブルーライン",yr:1992,wiki:"横浜市営地下鉄3000形電車"},
+{n:"横浜市営10000形",y:"よこはましえい いちまんがた",c:"subway",r:"kan",op:"横浜市交通局",ln:"グリーンライン",ly:"グリーンライン",yr:2007,wiki:"横浜市営地下鉄10000形電車"},
+{n:"札幌市営5000形",y:"さっぽろしえい ごせんがた",c:"subway",r:"hok",op:"札幌市交通局",ln:"札幌市営地下鉄南北線",ly:"さっぽろしえいちかてつなんぼくせん",yr:1995,t:"レールでは なく ゴムタイヤで はしる めずらしい ちかてつ。",wiki:"札幌市交通局5000形電車"},
+{n:"札幌市営8000形",y:"さっぽろしえい はっせんがた",c:"subway",r:"hok",op:"札幌市交通局",ln:"札幌市営地下鉄東西線",ly:"さっぽろしえいちかてつとうざいせん",yr:1998,wiki:"札幌市交通局8000形電車"},
+{n:"仙台市営2000系",y:"せんだいしえい にせんけい",c:"subway",r:"toh",op:"仙台市交通局",ln:"仙台市地下鉄東西線",ly:"せんだいしちかてつとうざいせん",yr:2015,wiki:"仙台市交通局2000系電車"},
+{n:"仙台市営1000系",y:"せんだいしえい せんけい",c:"subway",r:"toh",op:"仙台市交通局",ln:"仙台市地下鉄南北線",ly:"せんだいしちかてつなんぼくせん",yr:1987,wiki:"仙台市交通局1000系電車"},
+{n:"名古屋市営N1000形",y:"なごやしえい エヌせんがた",c:"subway",r:"chu",op:"名古屋市交通局",ln:"名古屋市営地下鉄東山線",ly:"なごやしえいちかてつひがしやません",yr:2007,wiki:"名古屋市交通局N1000形電車"},
+{n:"大阪メトロ400系",y:"おおさかメトロ よんひゃくけい",c:"subway",r:"kin",op:"大阪メトロ",ln:"大阪メトロ中央線",ly:"おおさかメトロちゅうおうせん",yr:2023,t:"うちゅうせんみたいな かおの ちかてつ。",wiki:"大阪市高速電気軌道400系電車"},
+{n:"大阪メトロ30000系",y:"おおさかメトロ さんまんけい",c:"subway",r:"kin",op:"大阪メトロ",ln:"御堂筋線・谷町線",ly:"みどうすじせん・たにまちせん",yr:2009,wiki:"大阪市交通局30000系電車"},
+{n:"京都市営20系",y:"きょうとしえい にじゅっけい",c:"subway",r:"kin",op:"京都市交通局",ln:"京都市営地下鉄烏丸線",ly:"きょうとしえいちかてつからすません",yr:2021,wiki:"京都市交通局20系電車"},
+{n:"神戸市営6000形",y:"こうべしえい ろくせんがた",c:"subway",r:"kin",op:"神戸市交通局",ln:"西神・山手線",ly:"せいしん・やまてせん",yr:2018,wiki:"神戸市交通局6000形電車"},
+{n:"福岡市営3000系",y:"ふくおかしえい さんぜんけい",c:"subway",r:"kyu",op:"福岡市交通局",ln:"福岡市地下鉄空港線・箱崎線",ly:"ふくおかしちかてつくうこうせん・はこざきせん",yr:2005,wiki:"福岡市交通局3000系電車"},
+
+/* ===== 路面電車 ===== */
+{n:"札幌市電A1200形 ポラリス",y:"さっぽろしでん エーせんにひゃくがた",c:"tram",r:"hok",op:"札幌市交通局",ln:"札幌市電環状線",ly:"さっぽろしでんかんじょうせん",yr:2013,t:"ゆきの まちを はしる ていしょうだんの ろめんでんしゃ。",wiki:"札幌市交通局A1200形電車"},
+{n:"都電8900形",y:"とでん はっせんきゅうひゃくがた",c:"tram",r:"kan",op:"東京都交通局",ln:"都電荒川線（さくらトラム）",ly:"とでんあらかわせん",yr:2015,t:"とうきょうに のこる ゆいいつの とでん。",wiki:"東京都交通局8900形電車"},
+{n:"東急300系",y:"とうきゅう さんびゃくけい",c:"tram",r:"kan",op:"東急電鉄",ln:"東急世田谷線",ly:"とうきゅうせたがやせん",yr:1999,t:"へんせいごとに いろが ちがう。",wiki:"東急300系電車"},
+{n:"豊橋鉄道T1000形 ほっトラム",y:"とよはしてつどう ティーせんがた",c:"tram",r:"chu",op:"豊橋鉄道",ln:"豊橋鉄道東田本線",ly:"とよはしてつどうあずまだほんせん",yr:2008,wiki:"豊橋鉄道T1000形電車"},
+{n:"万葉線MLRV1000形 アイトラム",y:"まんようせん エムエルアールブイせんがた",c:"tram",r:"chu",op:"万葉線",ln:"万葉線高岡軌道線",ly:"まんようせんたかおかきどうせん",yr:2004,wiki:"万葉線MLRV1000形電車"},
+{n:"富山地方鉄道9000形 セントラム",y:"とやまちほうてつどう きゅうせんがた",c:"tram",r:"chu",op:"富山地方鉄道",ln:"富山軌道線（環状線）",ly:"とやまきどうせん",yr:2009,wiki:"富山地方鉄道9000形電車"},
+{n:"福井鉄道F1000形 FUKURAM",y:"ふくいてつどう エフせんがた",c:"tram",r:"chu",op:"福井鉄道",ln:"福井鉄道福武線",ly:"ふくいてつどうふくぶせん",yr:2013,wiki:"福井鉄道F1000形電車"},
+{n:"阪堺電気軌道1001形 堺トラム",y:"はんかいでんききどう せんいちがた",c:"tram",r:"kin",op:"阪堺電気軌道",ln:"阪堺線・上町線",ly:"はんかいせん・うえまちせん",yr:2013,wiki:"阪堺電気軌道1001形電車"},
+{n:"岡山電気軌道9200形 MOMO",y:"おかやまでんききどう きゅうせんにひゃくがた",c:"tram",r:"chg",op:"岡山電気軌道",ln:"岡山電気軌道東山線",ly:"おかやまでんききどうひがしやません",yr:2002,wiki:"岡山電気軌道9200形電車"},
+{n:"広島電鉄5000形 グリーンムーバー",y:"ひろしまでんてつ ごせんがた",c:"tram",r:"chg",op:"広島電鉄",ln:"広島電鉄宮島線ほか",ly:"ひろしまでんてつみやじませんほか",yr:1999,t:"ドイツから きた ながい れんせつの ろめんでんしゃ。",wiki:"広島電鉄5000形電車"},
+{n:"広島電鉄5100形",y:"ひろしまでんてつ ごせんひゃくがた",a:"グリーンムーバーマックス",c:"tram",r:"chg",op:"広島電鉄",ln:"広島電鉄宮島線ほか",ly:"ひろしまでんてつみやじませんほか",yr:2005,wiki:"広島電鉄5100形電車"},
+{n:"伊予鉄道モハ2100形",y:"いよてつどう モハにせんひゃくがた",c:"tram",r:"shi",op:"伊予鉄道",ln:"松山市内線",ly:"まつやましないせん",yr:2002,wiki:"伊予鉄道モハ2100形電車"},
+{n:"長崎電気軌道5000形",y:"ながさきでんききどう ごせんがた",c:"tram",r:"kyu",op:"長崎電気軌道",ln:"長崎電気軌道本線ほか",ly:"ながさきでんききどうほんせんほか",yr:2011,wiki:"長崎電気軌道5000形電車"},
+{n:"熊本市電0800形 COCORO",y:"くまもとしでん はっぴゃくがた",c:"tram",r:"kyu",op:"熊本市交通局",ln:"熊本市電A系統・B系統",ly:"くまもとしでん",yr:2009,wiki:"熊本市交通局0800形電車"},
+{n:"鹿児島市電1000形 ユートラム",y:"かごしましでん せんがた",c:"tram",r:"kyu",op:"鹿児島市交通局",ln:"鹿児島市電1系統・2系統",ly:"かごしましでん",yr:2002,t:"せんろに しばふが はえている くかんを はしる。",wiki:"鹿児島市交通局1000形電車"},
+
+/* ===== モノレール・新交通 ===== */
+{n:"東京モノレール10000形",y:"とうきょうモノレール いちまんがた",c:"mono",r:"kan",op:"東京モノレール",ln:"東京モノレール羽田空港線",ly:"とうきょうモノレールはねだくうこうせん",sp:80,yr:2014,wiki:"東京モノレール10000形電車"},
+{n:"多摩都市モノレール1000系",y:"たまとしモノレール せんけい",c:"mono",r:"kan",op:"多摩都市モノレール",ln:"多摩都市モノレール線",ly:"たまとしモノレールせん",yr:1998,wiki:"多摩都市モノレール1000系電車"},
+{n:"湘南モノレール5000系",y:"しょうなんモノレール ごせんけい",c:"mono",r:"kan",op:"湘南モノレール",ln:"湘南モノレール江の島線",ly:"しょうなんモノレールえのしません",yr:1988,t:"レールに ぶらさがって はしる。",wiki:"湘南モノレール5000系電車"},
+{n:"千葉都市モノレール0形",y:"ちばとしモノレール ぜろがた",a:"アーバンフライヤー",c:"mono",r:"kan",op:"千葉都市モノレール",ln:"千葉都市モノレール1号線・2号線",ly:"ちばとしモノレール",sp:65,yr:2012,ch:1,t:"ぶらさがりしきの モノレールでは せかい さいちょうきゅうの ろせん。",wiki:"千葉都市モノレール0形電車"},
+{n:"ゆりかもめ7300系",y:"ゆりかもめ ななせんさんびゃくけい",c:"mono",r:"kan",op:"ゆりかもめ",ln:"ゆりかもめ（臨海新交通臨海線）",ly:"ゆりかもめ",sp:60,yr:2014,t:"うんてんしが いない じどう うんてん。",wiki:"ゆりかもめ7300系電車"},
+{n:"横浜シーサイドライン2000形",y:"よこはまシーサイドライン にせんがた",c:"mono",r:"kan",op:"横浜シーサイドライン",ln:"金沢シーサイドライン",ly:"かなざわシーサイドライン",yr:2011,wiki:"横浜シーサイドライン2000形電車"},
+{n:"ディズニーリゾートライン",y:"ディズニーリゾートライン",c:"mono",r:"kan",op:"舞浜リゾートライン",ln:"ディズニーリゾートライン",ly:"ディズニーリゾートライン",yr:2001,ch:1,t:"まどが ミッキーの かたちの モノレール。ちばけん うらやすし。",wiki:"ディズニーリゾートライン"},
+{n:"愛知高速交通100形 リニモ",y:"あいちこうそくこうつう ひゃくがた",c:"mono",r:"chu",op:"愛知高速交通",ln:"東部丘陵線（リニモ）",ly:"とうぶきゅうりょうせん",yr:2005,t:"じしゃくの ちからで うきながら はしる。",wiki:"愛知高速交通100形電車"},
+{n:"大阪モノレール3000系",y:"おおさかモノレール さんぜんけい",c:"mono",r:"kin",op:"大阪モノレール",ln:"大阪モノレール本線",ly:"おおさかモノレールほんせん",yr:2018,wiki:"大阪高速鉄道3000系電車"},
+{n:"神戸新交通1000型 ポートライナー",y:"こうべしんこうつう せんがた",c:"mono",r:"kin",op:"神戸新交通",ln:"ポートアイランド線（ポートライナー）",ly:"ポートアイランドせん",yr:1981,t:"せかいで はじめての むじん うんてんの しんこうつう。",wiki:"神戸新交通1000型電車"},
+{n:"大阪メトロ200系 ニュートラム",y:"おおさかメトロ にひゃくけい",c:"mono",r:"kin",op:"大阪メトロ",ln:"南港ポートタウン線（ニュートラム）",ly:"なんこうポートタウンせん",yr:2016,wiki:"大阪市高速電気軌道200系電車"},
+{n:"北九州モノレール1000形",y:"きたきゅうしゅうモノレール せんがた",c:"mono",r:"kyu",op:"北九州高速鉄道",ln:"北九州モノレール小倉線",ly:"きたきゅうしゅうモノレールこくらせん",yr:1985,wiki:"北九州高速鉄道1000形電車"},
+{n:"沖縄都市モノレール1000形",y:"おきなわとしモノレール せんがた",a:"ゆいレール",c:"mono",r:"kyu",op:"沖縄都市モノレール",ln:"沖縄都市モノレール線（ゆいレール）",ly:"おきなわとしモノレールせん",yr:2003,t:"おきなわで ゆいいつの てつどう。",wiki:"沖縄都市モノレール1000形電車"},
+
+/* ===== ローカル・第三セクター ===== */
+{n:"三陸鉄道36形",y:"さんりくてつどう さんじゅうろくがた",c:"local",r:"toh",op:"三陸鉄道",ln:"三陸鉄道リアス線",ly:"さんりくてつどうリアスせん",yr:1984,t:"さんりくの うみぞいを はしる あかと あおの きどうしゃ。",wiki:"三陸鉄道36形気動車"},
+{n:"鹿島臨海鉄道6000形",y:"かしまりんかいてつどう ろくせんがた",c:"local",r:"kan",op:"鹿島臨海鉄道",ln:"大洗鹿島線",ly:"おおあらいかしません",yr:1985,wiki:"鹿島臨海鉄道6000形気動車"},
+{n:"小湊鐵道キハ200形",y:"こみなとてつどう キハにひゃくがた",c:"local",r:"kan",op:"小湊鐵道",ln:"小湊鉄道線",ly:"こみなとてつどうせん",sp:85,yr:1961,ch:1,t:"ちばの さとやまを はしる きいろと あかの きどうしゃ。",wiki:"小湊鐵道キハ200形気動車"},
+{n:"いすみ350形",y:"いすみ さんびゃくごじゅうがた",c:"local",r:"kan",op:"いすみ鉄道",ln:"いすみ線",ly:"いすみせん",sp:85,yr:2013,ch:1,t:"むかしの きどうしゃふうの デザイン。",wiki:"いすみ鉄道いすみ350型気動車"},
+{n:"銚子電鉄3000形",y:"ちょうしでんてつ さんぜんがた",c:"local",r:"kan",op:"銚子電気鉄道",ln:"銚子電気鉄道線",ly:"ちょうしでんきてつどうせん",sp:60,yr:2016,ch:1,t:"ぬれせんべいで ゆうめいな ちばの てつどう。",wiki:"銚子電気鉄道3000形電車"},
+{n:"流鉄5000形",y:"りゅうてつ ごせんがた",c:"local",r:"kan",op:"流鉄",ln:"流鉄流山線",ly:"りゅうてつながれやません",sp:60,yr:2009,ch:1,t:"へんせいごとに いろと なまえが ちがう。",wiki:"流鉄5000形電車"},
+{n:"江ノ島電鉄1000形",y:"えのしまでんてつ せんがた",c:"local",r:"kan",op:"江ノ島電鉄",ln:"江ノ島電鉄線",ly:"えのしまでんてつせん",sp:60,yr:1979,t:"うみの すぐ そばを はしる。",wiki:"江ノ島電鉄1000形電車"},
+{n:"箱根登山鉄道3000形",y:"はこねとざんてつどう さんぜんがた",a:"アレグラ号",c:"local",r:"kan",op:"箱根登山鉄道",ln:"箱根登山鉄道鉄道線",ly:"はこねとざんてつどうてつどうせん",sp:60,yr:2014,t:"きゅうな さかを のぼる やまの でんしゃ。",wiki:"箱根登山鉄道3000形電車"},
+{n:"富士急行8500系",y:"ふじきゅうこう はっせんごひゃくけい",a:"富士山ビュー特急",c:"local",r:"chu",op:"富士山麓電気鉄道",ln:"富士急行線（大月線・河口湖線）",ly:"ふじきゅうこうせん",yr:2016,wiki:"富士急行8500系電車"},
+{n:"天竜浜名湖鉄道TH2100形",y:"てんりゅうはまなこてつどう ティーエイチにせんひゃくがた",c:"local",r:"chu",op:"天竜浜名湖鉄道",ln:"天竜浜名湖線",ly:"てんりゅうはまなこせん",yr:2001,wiki:"天竜浜名湖鉄道TH2100形気動車"},
+{n:"黒部峡谷鉄道のトロッコ",y:"くろべきょうこくてつどう",c:"local",r:"chu",op:"黒部峡谷鉄道",ln:"黒部峡谷鉄道本線",ly:"くろべきょうこくてつどうほんせん",t:"きょうこくを はしる ちいさな トロッコ でんしゃ。",wiki:"黒部峡谷鉄道"},
+{n:"しなの鉄道SR1系",y:"しなのてつどう エスアールいちけい",c:"local",r:"chu",op:"しなの鉄道",ln:"しなの鉄道線・北しなの線",ly:"しなのてつどうせん・きたしなのせん",yr:2020,wiki:"しなの鉄道SR1系電車"},
+{n:"えちごトキめき鉄道ET122形",y:"えちごトキめきてつどう イーティーひゃくにじゅうにがた",c:"local",r:"chu",op:"えちごトキめき鉄道",ln:"日本海ひすいライン",ly:"にほんかいひすいライン",yr:2015,wiki:"えちごトキめき鉄道ET122形気動車"},
+{n:"叡山電鉄900系 きらら",y:"えいざんでんてつ きゅうひゃくけい",c:"local",r:"kin",op:"叡山電鉄",ln:"叡山電鉄鞍馬線",ly:"えいざんでんてつくらません",yr:1997,t:"まどが おおきく もみじが よく みえる でんしゃ。",wiki:"叡山電鉄900系電車"},
+{n:"和歌山電鐵2270系",y:"わかやまでんてつ にせんにひゃくななじゅっけい",c:"local",r:"kin",op:"和歌山電鐵",ln:"貴志川線",ly:"きしがわせん",yr:2006,t:"ねこの えきちょうで ゆうめいな てつどう。",wiki:"和歌山電鐵2270系電車"},
+{n:"京都丹後鉄道KTR8000形",y:"きょうとたんごてつどう ケーティーアールはっせんがた",a:"丹後の海",c:"local",r:"kin",op:"WILLER TRAINS",ln:"宮津線・宮福線",ly:"みやづせん・みやふくせん",yr:1996,wiki:"北近畿タンゴ鉄道KTR8000形気動車"},
+{n:"智頭急行HOT7000系",y:"ちづきゅうこう エイチオーティーななせんけい",a:"スーパーはくと",c:"local",r:"chg",op:"智頭急行",ln:"智頭線・因美線",ly:"ちづせん・いんびせん",sp:130,yr:1994,wiki:"智頭急行HOT7000系気動車"},
+{n:"一畑電車7000系",y:"いちばたでんしゃ ななせんけい",c:"local",r:"chg",op:"一畑電車",ln:"一畑電車北松江線",ly:"いちばたでんしゃきたまつえせん",yr:2016,wiki:"一畑電車7000系電車"},
+{n:"土佐くろしお鉄道9640形",y:"とさくろしおてつどう くろしおがた",c:"local",r:"shi",op:"土佐くろしお鉄道",ln:"ごめん・なはり線",ly:"ごめん・なはりせん",yr:2002,wiki:"土佐くろしお鉄道9640形気動車"},
+{n:"阿佐海岸鉄道DMV",y:"あさかいがんてつどう ディーエムブイ",c:"local",r:"shi",op:"阿佐海岸鉄道",ln:"阿佐東線",ly:"あさとうせん",yr:2021,t:"せんろも どうろも はしれる せかいはつの のりもの。",wiki:"阿佐海岸鉄道DMV93形"},
+{n:"島原鉄道キハ2500形",y:"しまばらてつどう キハにせんごひゃくがた",c:"local",r:"kyu",op:"島原鉄道",ln:"島原鉄道線",ly:"しまばらてつどうせん",yr:1994,wiki:"島原鉄道キハ2500形気動車"},
+{n:"松浦鉄道MR-600形",y:"まつうらてつどう エムアールろっぴゃくがた",c:"local",r:"kyu",op:"松浦鉄道",ln:"西九州線",ly:"にしきゅうしゅうせん",yr:2007,wiki:"松浦鉄道MR-600形気動車"},
+
+/* ===== 観光列車 ===== */
+{n:"E001形 四季島",y:"イーいちがた しきしま",c:"tour",r:"kan",op:"JR東日本",ln:"全国（クルーズトレイン）",ly:"ぜんこく",yr:2017,t:"とまれる ごうかな たびの れっしゃ。",wiki:"JR東日本E001形電車"},
+{n:"HB-E300系 リゾート",y:"エイチビー イーさんびゃくけい",c:"tour",r:"toh",op:"JR東日本",ln:"五能線（リゾートしらかみ）ほか",ly:"ごのうせんほか",yr:2010,t:"「リゾートしらかみ」などで つかわれる ハイブリッド。",wiki:"JR東日本HB-E300系気動車"},
+{n:"87系 瑞風",y:"はちじゅうななけい みずかぜ",c:"tour",r:"chg",op:"JR西日本",ln:"山陽本線・山陰本線",ly:"さんようほんせん・さんいんほんせん",yr:2017,t:"TWILIGHT EXPRESS 瑞風。とまれる クルーズトレイン。",wiki:"JR西日本87系気動車"},
+{n:"77系 ななつ星in九州",y:"ななじゅうななけい ななつぼし",c:"tour",r:"kyu",op:"JR九州",ln:"鹿児島本線ほか九州各地",ly:"かごしまほんせんほか",yr:2013,t:"にっぽんで はじめての クルーズトレイン。",wiki:"JR九州77系客車"},
+{n:"近鉄19200系 あをによし",y:"きんてつ いちまんきゅうせんにひゃくけい",c:"tour",r:"kin",op:"近畿日本鉄道",ln:"近鉄奈良線・京都線",ly:"きんてつならせん・きょうとせん",yr:2022,wiki:"近鉄19200系電車"},
+{n:"伊豆急2100系 ロイヤルエクスプレス",y:"いずきゅう にせんひゃくけい",c:"tour",r:"kan",op:"伊豆急行",ln:"伊豆急行線・伊東線",ly:"いずきゅうこうせん・いとうせん",yr:1985,t:"こんいろと きんいろの ごうかな かんこう れっしゃ。",wiki:"伊豆急行2100系電車"},
+{n:"坊っちゃん列車",y:"ぼっちゃんれっしゃ",c:"tour",r:"shi",op:"伊予鉄道",ln:"松山市内線",ly:"まつやましないせん",t:"むかしの SLを まねた ディーゼルの かんこう れっしゃ。",wiki:"坊っちゃん列車"}
+];
+DATA.forEach((d,i)=>{d.id=i; d.img=null; d.url="https://ja.wikipedia.org/wiki/"+encodeURIComponent(d.wiki);});
+
+/* =========================================================
+   2. 保存まわり（window.storage と localStorage の両対応）
+   ========================================================= */
+const Store={
+  async get(k){
+    try{ if(window.storage){const r=await window.storage.get(k); if(r&&r.value!=null) return r.value;} }catch(e){}
+    try{ return localStorage.getItem(k); }catch(e){ return null; }
+  },
+  async set(k,v){
+    try{ if(window.storage){ await window.storage.set(k,v); } }catch(e){}
+    try{ localStorage.setItem(k,v); }catch(e){}
+  },
+  async del(k){
+    try{ if(window.storage){ await window.storage.delete(k); } }catch(e){}
+    try{ localStorage.removeItem(k); }catch(e){}
+  }
+};
+const KEY_IMG="dq2_img_v1", KEY_CFG="dq2_cfg_v1", KEY_REC="dq2_rec_v1", KEY_EX="dq2_ex_v1";
+
+let CFG={choices:4, level:2, qcount:10, ruby:1, sound:1, timer:1, label:3, cats:["ALL"], regs:["ALL"]};
+let REC={best:{}, seen:{}};
+
+/* =========================================================
+   3. ウィキペディアから代表写真を取得
+   ========================================================= */
+const API="https://ja.wikipedia.org/w/api.php";
+let photosOK=false;
+
+function resolveMap(j){
+  const alias={};
+  ((j.query&&j.query.normalized)||[]).forEach(x=>alias[x.from]=x.to);
+  ((j.query&&j.query.redirects)||[]).forEach(x=>alias[x.from]=x.to);
+  const byTitle={};
+  ((j.query&&j.query.pages)||[]).forEach(p=>byTitle[p.title]=p);
+  return t=>{ let x=t,i=0; while(alias[x]&&i++<6) x=alias[x]; return byTitle[x]; };
+}
+
+async function fetchBatch(titles){
+  const url=API+"?action=query&format=json&formatversion=2&origin=*&redirects=1"
+    +"&prop=pageimages&piprop=thumbnail&pithumbsize=1100&pilimit=50"
+    +"&titles="+encodeURIComponent(titles.join("|"));
+  const res=await fetch(url);
+  if(!res.ok) throw new Error("http "+res.status);
+  return await res.json();
+}
+
+/* こたえあわせの ときに、その きじの さいしょの ぶんを とってくる */
+let EX={};
+async function loadExtract(d, el){
+  if(!el) return;
+  if(EX[d.wiki]!==undefined){ if(EX[d.wiki]) el.textContent=EX[d.wiki]; return; }
+  try{
+    const u=API+"?action=query&format=json&formatversion=2&origin=*&redirects=1"
+      +"&prop=extracts&exintro=1&explaintext=1&exsentences=2&titles="+encodeURIComponent(d.wiki);
+    const r=await fetch(u); if(!r.ok) throw new Error("http");
+    const p=resolveMap(await r.json())(d.wiki);
+    EX[d.wiki] = (p&&p.extract) ? p.extract.replace(/\s+/g," ").trim().slice(0,150) : "";
+  }catch(e){ EX[d.wiki]=""; }
+  if(EX[d.wiki]){ el.textContent=EX[d.wiki]; Store.set(KEY_EX, JSON.stringify(EX)); }
+}
+
+async function loadPhotos(){
+  const bar=document.getElementById("pbar"), lab=document.getElementById("loadN");
+  // キャッシュ
+  try{
+    const raw=await Store.get(KEY_IMG);
+    if(raw){
+      const c=JSON.parse(raw);
+      if(Date.now()-c.ts < 30*24*3600*1000 && c.map){
+        DATA.forEach(d=>{ if(c.map[d.wiki]) d.img=c.map[d.wiki]; });
+        if(DATA.filter(d=>d.img).length>20){ photosOK=true; bar.style.width="100%"; return; }
+      }
+    }
+  }catch(e){}
+
+  const map={}; let done=0;
+  const groups=[]; for(let i=0;i<DATA.length;i+=50) groups.push(DATA.slice(i,i+50));
+  for(const g of groups){
+    try{
+      const j=await fetchBatch(g.map(d=>d.wiki));
+      const find=resolveMap(j);
+      g.forEach(d=>{
+        const p=find(d.wiki);
+        if(p&&p.thumbnail&&p.thumbnail.source){ d.img=p.thumbnail.source; map[d.wiki]=d.img; }
+      });
+    }catch(e){ console.warn("しゃしんの よみこみに しっぱい",e); }
+    done+=g.length;
+    bar.style.width=Math.round(done/DATA.length*100)+"%";
+    lab.textContent=done+" / "+DATA.length;
+  }
+  const got=DATA.filter(d=>d.img).length;
+  photosOK = got>20;
+  if(got>0) await Store.set(KEY_IMG, JSON.stringify({ts:Date.now(), map}));
+  // 先読み（体感を軽くする）
+  DATA.filter(d=>d.img).slice(0,24).forEach(d=>{const im=new Image(); im.src=d.img;});
+}
+
+/* =========================================================
+   4. 小道具
+   ========================================================= */
+const $=s=>document.querySelector(s);
+const shuffle=a=>{const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Math.random()*(i+1)|0; [b[i],b[j]]=[b[j],b[i]];} return b;};
+const pick=a=>a[Math.random()*a.length|0];
+
+let audioCtx=null;
+function beep(kind){
+  if(!CFG.sound) return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const seq = kind==="ok" ? [[880,0,.11],[1320,.1,.2]] : kind==="fin" ? [[660,0,.1],[880,.1,.1],[1175,.2,.28]] : [[300,0,.24]];
+    seq.forEach(([f,t,d])=>{
+      const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+      o.type="sine"; o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,audioCtx.currentTime+t);
+      g.gain.exponentialRampToValueAtTime(.18,audioCtx.currentTime+t+.02);
+      g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+t+d);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(audioCtx.currentTime+t); o.stop(audioCtx.currentTime+t+d+.02);
+    });
+  }catch(e){}
+}
+
+// こたえの ラベル（けいしきめい / ろせんめい）
+function txt(d){ return CFG.label===2 ? d.ln : d.n; }
+function nameHTML(d){
+  const ruby=t=> CFG.ruby ? '<span class="ruby">'+t+'</span>' : '';
+  if(CFG.label===2) return d.ln + ruby(d.ly||"");
+  if(CFG.label===3) return d.n + ruby(d.y) + '<span class="subline">'+d.ln+'</span>';
+  return d.n + ruby(d.y);
+}
+function stripe(d){ return CAT[d.c].color; }
+
+function activePool(needPhoto){
+  let p=DATA.slice();
+  if(!CFG.cats.includes("ALL")) p=p.filter(d=>CFG.cats.includes(d.c));
+  if(!CFG.regs.includes("ALL")){
+    const chiba=CFG.regs.includes("chiba");
+    const rs=CFG.regs.filter(x=>x!=="chiba");
+    p=p.filter(d => (chiba&&d.ch) || rs.includes(d.r));
+  }
+  if(needPhoto) p=p.filter(d=>d.img);
+  return p;
+}
+
+// 選択肢づくり（むずかしさで にせものの えらびかたを かえる）
+function distractors(ans, pool, n){
+  const lab=txt(ans);
+  const others=pool.filter(d=>d.id!==ans.id && txt(d)!==lab);
+  let cand;
+  if(CFG.level===3){
+    cand = others.filter(d=>d.c===ans.c && d.op===ans.op);
+    if(cand.length<n) cand = others.filter(d=>d.c===ans.c);
+    if(cand.length<n) cand = others;
+  }else if(CFG.level===1){
+    cand = others.filter(d=>d.c!==ans.c);
+    if(cand.length<n) cand = others;
+  }else cand = others;
+  // おなじ ラベルが 2つ ならばないように えらぶ
+  const out=[], used=new Set([lab]);
+  for(const list of [shuffle(cand), shuffle(others)]){
+    for(const d of list){
+      const l=txt(d); if(used.has(l)) continue;
+      used.add(l); out.push(d);
+      if(out.length>=n) return out;
+    }
+  }
+  return out;
+}
+
+/* =========================================================
+   5. 画面きりかえ
+   ========================================================= */
+const scr={load:$("#scLoad"),home:$("#scHome"),play:$("#scPlay"),end:$("#scEnd"),zk:$("#scZk")};
+let timerId=null, tickId=null;
+function show(name,sub){
+  Object.values(scr).forEach(s=>s.classList.remove("on"));
+  scr[name].classList.add("on");
+  $("#btnHome").hidden = (name==="home"||name==="load");
+  $("#boardSub").textContent = sub||"";
+  window.scrollTo(0,0);
+}
+function stopTimers(){ clearTimeout(timerId); clearInterval(tickId); timerId=tickId=null; }
+function goHome(){ stopTimers(); renderHome(); show("home",""); }
+$("#btnHome").onclick=goHome;
+
+/* =========================================================
+   6. ホーム
+   ========================================================= */
+const GAMES=[
+ {id:"photo", n:"しゃしんクイズ", d:"しゃしんを みて なまえを あてる", ph:1, col:"var(--c-shinkansen)", ico:"cam"},
+ {id:"blur",  n:"だんだん はっきり", d:"ぼやけた しゃしんが すこしずつ みえてくる", ph:1, col:"var(--c-private)", ico:"blur"},
+ {id:"zoom",  n:"ズームクイズ", d:"アップから だんだん ぜんたいが みえる", ph:1, col:"var(--c-local)", ico:"zoom"},
+ {id:"rush",  n:"はやおし 60びょう", d:"1ぷんで なんもん こたえられるかな", ph:1, col:"var(--c-subway)", ico:"clock"},
+ {id:"pair",  n:"ペアあわせ", d:"しゃしんと なまえの カードを あわせる", ph:1, col:"var(--c-jr)", ico:"cards"},
+ {id:"speed", n:"どっちが はやい？", d:"さいこうそくどの たかい ほうを えらぶ", ph:0, col:"var(--c-loco)", ico:"gauge"},
+ {id:"order", n:"ふるい じゅんばん", d:"デビューが ふるい ものから ならべる", ph:0, col:"var(--c-shinkansen)", ico:"sort"},
+ {id:"maker", n:"どこの かいしゃ？", d:"はしらせている かいしゃを あてる", ph:0, col:"var(--c-private)", ico:"build"},
+ {id:"region", n:"どこの ちほう？", d:"にっぽんの どの ちほうを はしるか あてる", ph:0, col:"var(--c-mono)", ico:"map"},
+ {id:"zukan", n:"でんしゃ ずかん", d:"ぜんぶの でんしゃを みる・しらべる", ph:0, col:"var(--c-jr)", ico:"book"}
+];
+const ICO={
+ cam:'<path d="M4 8h4l2-3h4l2 3h4v13H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="14" cy="14.5" r="4" fill="none" stroke="currentColor" stroke-width="2"/>',
+ blur:'<circle cx="14" cy="14" r="9" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3.5"/><circle cx="14" cy="14" r="3.5" fill="currentColor"/>',
+ zoom:'<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17.5 17.5 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M9 12h6M12 9v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ clock:'<circle cx="14" cy="15" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 10v5.5l3.5 2.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M10 3h8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+ cards:'<rect x="3" y="7" width="11" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="15" y="7" width="11" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>',
+ gauge:'<path d="M4 19a10 10 0 0 1 20 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 19 20 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="14" cy="19" r="2" fill="currentColor"/>',
+ sort:'<path d="M4 8h18M4 14h12M4 20h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+ build:'<path d="M4 21V9l7-4 7 4v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M18 21V13h6v8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 13h6M8 17h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ book:'<path d="M4 5h8a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M26 5h-8a3 3 0 0 0-3 3v14a3 3 0 0 1 3-3h8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+ map:'<path d="M3 7 11 4l6 3 8-3v17l-8 3-6-3-8 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M11 4v17M17 7v17" stroke="currentColor" stroke-width="2"/>'
+};
+
+function renderHome(){
+  const m=$("#menu"); m.innerHTML="";
+  GAMES.forEach(g=>{
+    const b=document.createElement("button");
+    b.className="mcard"; b.style.setProperty("--stripe",g.col);
+    if(g.ph && !photosOK) b.disabled=true;
+    b.innerHTML='<svg class="mcard__ico" viewBox="0 0 28 28">'+ICO[g.ico]+'</svg>'
+      +'<span class="mcard__n">'+g.n+'</span><span class="mcard__d">'+(b.disabled?"しゃしんが ないので あそべません":g.d)+'</span>';
+    b.onclick=()=>startGame(g.id);
+    m.appendChild(b);
+  });
+
+  chipRow($("#cats"), "cats",
+    [["ALL","ぜんぶ",null], ...Object.keys(CAT).map(k=>[k,CAT[k].label,CAT[k].color])]);
+  chipRow($("#regs"), "regs",
+    [["ALL","ぜんこく",null], ...Object.keys(REG).map(k=>[k,REG[k],"var(--c-jr)"]),
+     ["chiba","ちば","var(--c-local)"]]);
+
+  const n=activePool(false).length, np=activePool(true).length;
+  $("#poolInfo").textContent = "いま えらんでいるのは "+n+"りょう（しゃしんあり "+np+"りょう）";
+  $("#offlineNote").classList.toggle("hide", photosOK);
+}
+
+// チップの れつを つくる（しゅるい・ちほう 共通）
+function chipRow(box, key, list){
+  box.innerHTML="";
+  list.forEach(([k,lab,col])=>{
+    const b=document.createElement("button");
+    b.className="chip"+(col?" chip--cat":""); if(col) b.style.setProperty("--cc",col);
+    b.textContent=lab; b.setAttribute("aria-pressed", CFG[key].includes(k));
+    b.onclick=()=>{
+      if(k==="ALL") CFG[key]=["ALL"];
+      else{
+        CFG[key]=CFG[key].filter(x=>x!=="ALL");
+        CFG[key].includes(k) ? CFG[key]=CFG[key].filter(x=>x!==k) : CFG[key].push(k);
+        if(!CFG[key].length) CFG[key]=["ALL"];
+      }
+      saveCfg(); renderHome();
+    };
+    box.appendChild(b);
+  });
+}
+
+/* =========================================================
+   7. ゲーム本体
+   ========================================================= */
+let G=null; // 進行中のゲーム状態
+
+function startGame(id){
+  if(id==="zukan"){ renderZukan(); return show("zk","ずかん"); }
+  const g=GAMES.find(x=>x.id===id);
+  const pool=activePool(!!g.ph);
+  const need = id==="pair" ? 6 : id==="order" ? 4 : Math.max(CFG.choices,3);
+  if(pool.length<need){
+    alert("えらんだ でんしゃが すくないので、この あそびは できません。\n「どの でんしゃで あそぶ？」で もっと えらんでね。");
+    return;
+  }
+  if(id==="maker" && new Set(pool.map(d=>d.op)).size<2){
+    alert("えらんだ でんしゃが ぜんぶ おなじ かいしゃなので、この あそびは できません。\n「どの でんしゃで あそぶ？」で ほかの でんしゃも えらんでね。");
+    return;
+  }
+  if(id==="speed" && pool.filter(d=>d.sp).length<2){
+    alert("さいこうそくどの データが ある でんしゃが たりません。\nほかの でんしゃも えらんでね。");
+    return;
+  }
+  if(id==="region" && new Set(pool.filter(d=>d.r!=="nat").map(d=>d.r)).size<2){
+    alert("えらんだ でんしゃが おなじ ちほうばかりなので、この あそびは できません。\n「ちほうで えらぶ」を ぜんこくに してみてね。");
+    return;
+  }
+  G={mode:id, pool, i:0, ok:0, log:[], total:CFG.qcount, step:0, bonus:0, t0:Date.now()};
+  show("play", g.n);
+  if(id==="pair") return renderPair();
+  if(id==="rush"){ G.total=999; G.left=60; startRushClock(); }
+  nextQ();
+}
+
+function hud(){
+  if(G.mode==="rush"){
+    return '<div class="hud"><span>のこり</span><b id="hT">'+G.left+'</b><span>びょう</span>'
+      +'<div class="hud__bar"><i id="hB" style="width:'+(G.left/60*100)+'%"></i></div>'
+      +'<span>せいかい</span><b>'+G.ok+'</b></div>';
+  }
+  const tot=G.total;
+  return '<div class="hud"><span>だい</span><b>'+(G.i+1)+'</b><span>もん / '+tot+'</span>'
+    +'<div class="hud__bar"><i style="width:'+((G.i)/tot*100)+'%"></i></div>'
+    +'<span>せいかい</span><b>'+G.ok+'</b></div>';
+}
+
+function startRushClock(){
+  tickId=setInterval(()=>{
+    G.left--;
+    const t=$("#hT"), b=$("#hB");
+    if(t) t.textContent=G.left;
+    if(b) b.style.width=(G.left/60*100)+"%";
+    if(G.left<=0){ stopTimers(); endGame(); }
+  },1000);
+}
+
+function nextQ(){
+  if(G.mode!=="rush" && G.i>=G.total) return endGame();
+  const m=G.mode;
+  if(m==="photo"||m==="rush") return qPhoto();
+  if(m==="blur") return qReveal("blur");
+  if(m==="zoom") return qReveal("zoom");
+  if(m==="speed") return qSpeed();
+  if(m==="order") return qOrder();
+  if(m==="maker") return qMaker();
+  if(m==="region") return qRegion();
+}
+
+/* --- どこの ちほう？ --- */
+function qRegion(){
+  const pool=G.pool.filter(d=>d.r!=="nat");
+  if(!pool.length) return endGame();
+  const ans=pick(pool);
+  const others=Object.keys(REG).filter(k=>k!=="nat"&&k!==ans.r);
+  const opts=shuffle([ans.r,...shuffle(others).slice(0,Math.min(CFG.choices-1,others.length))]);
+  const p=scr.play; p.innerHTML=hud()+(ans.img?photoStage(ans):"");
+  const h=document.createElement("h2"); h.textContent=txt(ans)+" が はしるのは どの ちほう？"; p.appendChild(h);
+  const box=document.createElement("div"); p.appendChild(box);
+  const wrap=document.createElement("div"); wrap.className="opts"+(opts.length===4||opts.length===2?" two":"");
+  opts.forEach(o=>{
+    const b=document.createElement("button"); b.className="opt"; b.textContent=REG[o];
+    b.onclick=()=>{
+      [...wrap.children].forEach(x=>x.disabled=true);
+      const good=o===ans.r;
+      b.classList.add(good?"correct":"wrong");
+      if(!good) [...wrap.children][opts.indexOf(ans.r)].classList.add("correct");
+      if($("#src")) $("#src").style.visibility="visible";
+      afterAnswer(good,ans,box, "こたえ："+REG[ans.r]+"（"+ans.op+"）");
+    };
+    wrap.appendChild(b);
+  });
+  box.appendChild(wrap);
+}
+
+/* --- 共通：4択の描画 --- */
+function renderChoices(ans, opts, onPick, sub){
+  const wrap=document.createElement("div");
+  wrap.className="opts"+(opts.length<=2||opts.length===4?" two":"");
+  opts.forEach(o=>{
+    const b=document.createElement("button");
+    b.className="opt";
+    b.innerHTML = sub ? sub(o) : nameHTML(o);
+    b.onclick=()=>{
+      [...wrap.children].forEach(x=>{x.disabled=true;});
+      const good = o.id===ans.id;
+      b.classList.add(good?"correct":"wrong");
+      if(!good) [...wrap.children][opts.findIndex(x=>x.id===ans.id)].classList.add("correct");
+      onPick(good);
+    };
+    wrap.appendChild(b);
+  });
+  return wrap;
+}
+
+function verdict(good, ans, extra){
+  const v=document.createElement("div");
+  v.className="verdict on "+(good?"ok":"ng");
+  const facts=[];
+  if(ans.op) facts.push(ans.op);
+  if(ans.sp) facts.push("さいこうそく "+ans.sp+"km/h");
+  if(ans.yr) facts.push(ans.yr+"ねん デビュー");
+  if(ans.r) facts.push(REG[ans.r]);
+  v.innerHTML='<p class="verdict__h">'+(good?"せいかい！":"おしい！")+'</p>'
+    +'<p class="verdict__t"><b>'+ans.n+'</b>'+(CFG.ruby?"（"+ans.y+"）":"")
+    +'<br><span class="vline">'+ans.ln+'</span>'+(CFG.ruby?"（"+(ans.ly||"")+"）":"")
+    +(ans.t?"<br>"+ans.t:"")+(extra?"<br>"+extra:"")+'</p>'
+    +'<p class="verdict__wiki"></p>'
+    +'<div class="facts">'+facts.map(f=>'<span class="fact">'+f+'</span>').join("")+'</div>';
+  loadExtract(ans, v.querySelector(".verdict__wiki"));
+  return v;
+}
+
+function afterAnswer(good, ans, node, extra){
+  beep(good?"ok":"ng");
+  G.ok+=good?1:0;
+  G.log.push({d:ans, ok:good});
+  if(good){ REC.seen[ans.wiki]=(REC.seen[ans.wiki]||0)+1; saveRec(); }
+  node.appendChild(verdict(good,ans,extra));
+  const token = ++G.step;               // この問題の通し番号（二重すすみ ぼうし）
+  const advance=()=>{ if(!G||G.step!==token) return; G.i++; nextQ(); };
+  const b=document.createElement("button");
+  b.className="btn btn--go";
+  b.textContent = (G.mode!=="rush" && G.i+1>=G.total) ? "けっかを みる" : "つぎの もんだい";
+  b.onclick=advance;
+  node.appendChild(b);
+  b.scrollIntoView({block:"nearest", behavior:"smooth"});
+  if(G.mode==="rush") setTimeout(()=>{ if(G&&G.left>0) advance(); }, 1300);
+}
+
+function photoStage(d, cls, extraNote){
+  return '<div class="stage '+(cls||"")+'" id="stage">'
+    +'<img id="stImg" src="'+d.img+'" alt="でんしゃの しゃしん">'
+    +'<a class="stage__note" href="'+d.url+'" target="_blank" rel="noopener" id="src" style="visibility:hidden">でどころ</a>'
+    +(extraNote||"")+'</div>';
+}
+
+/* --- しゃしんクイズ / はやおし --- */
+function qPhoto(){
+  const ans=pick(G.pool);
+  const opts=shuffle([ans,...distractors(ans,G.pool,CFG.choices-1)]);
+  const p=scr.play; p.innerHTML=hud()+photoStage(ans);
+  const box=document.createElement("div"); p.appendChild(box);
+  box.appendChild(renderChoices(ans,opts,good=>{
+    $("#src").style.visibility="visible";
+    afterAnswer(good,ans,box);
+  }));
+}
+
+/* --- だんだん はっきり / ズーム --- */
+function qReveal(kind){
+  const ans=pick(G.pool);
+  const opts=shuffle([ans,...distractors(ans,G.pool,CFG.choices-1)]);
+  const p=scr.play;
+  p.innerHTML=hud()+photoStage(ans, kind==="zoom"?"stage--zoom":"");
+  const img=$("#stImg");
+  const fx=Math.random()*40+30, fy=Math.random()*40+30;
+  let step=0; const STEPS=10;
+  const apply=()=>{
+    const k=step/STEPS;
+    if(kind==="blur") img.style.filter="blur("+(26*(1-k)).toFixed(1)+"px) saturate("+(0.35+0.65*k).toFixed(2)+")";
+    else{ img.style.transformOrigin=fx+"% "+fy+"%"; img.style.transform="scale("+(6-5*k).toFixed(2)+")"; }
+  };
+  apply();
+  const speedNote=document.createElement("p");
+  speedNote.className="lead";
+  speedNote.textContent="はやく こたえるほど たかい てんすう！";
+  p.appendChild(speedNote);
+  const box=document.createElement("div"); p.appendChild(box);
+  const iv=setInterval(()=>{ step++; apply(); if(step>=STEPS) clearInterval(iv); }, 900);
+  box.appendChild(renderChoices(ans,opts,good=>{
+    const atStep=step;                       // こたえた ときの あかるさ
+    clearInterval(iv); step=STEPS; apply();
+    $("#src").style.visibility="visible";
+    const pts = good ? Math.max(1, STEPS-atStep) : 0;
+    if(good) G.bonus+=pts;
+    afterAnswer(good,ans,box, good?("はやさボーナス ＋"+pts):null);
+  }));
+}
+
+/* --- どっちが はやい？ --- */
+function qSpeed(){
+  const pool=G.pool.filter(d=>d.sp);
+  if(pool.length<2) return endGame();
+  let a=pick(pool), b=pick(pool), guard=0;
+  while((b.id===a.id||b.sp===a.sp) && guard++<60) b=pick(pool);
+  const pair=shuffle([a,b]); const ans = a.sp>b.sp ? a : b;
+  const p=scr.play; p.innerHTML=hud();
+  const h=document.createElement("h2"); h.textContent="さいこうそくどが はやいのは どっち？"; p.appendChild(h);
+  const box=document.createElement("div"); p.appendChild(box);
+  box.appendChild(renderChoices(ans,pair,good=>{
+    afterAnswer(good,ans,box, txt(a)+" "+a.sp+"km/h ／ "+txt(b)+" "+b.sp+"km/h");
+  }, o=>(o.img?'<img src="'+o.img+'" alt="" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;margin-bottom:6px">':'')+nameHTML(o)));
+}
+
+/* --- どこの かいしゃ？ --- */
+function qMaker(){
+  const ans=pick(G.pool);
+  const ops=[...new Set(G.pool.map(d=>d.op))].filter(o=>o!==ans.op);
+  // えらんだ でんしゃの かいしゃが すくない ときは せんたくしを へらす
+  const opts=shuffle([ans.op,...shuffle(ops).slice(0,Math.min(CFG.choices-1, ops.length))]);
+  const p=scr.play; p.innerHTML=hud()+(ans.img?photoStage(ans):"");
+  const h=document.createElement("h2"); h.textContent=txt(ans)+" を はしらせているのは？"; p.appendChild(h);
+  const box=document.createElement("div"); p.appendChild(box);
+  const wrap=document.createElement("div"); wrap.className="opts"+(opts.length===4||opts.length===2?" two":"");
+  opts.forEach(o=>{
+    const b=document.createElement("button"); b.className="opt"; b.textContent=o;
+    b.onclick=()=>{
+      [...wrap.children].forEach(x=>x.disabled=true);
+      const good=o===ans.op;
+      b.classList.add(good?"correct":"wrong");
+      if(!good) [...wrap.children][opts.indexOf(ans.op)].classList.add("correct");
+      if($("#src")) $("#src").style.visibility="visible";
+      afterAnswer(good,ans,box);
+    };
+    wrap.appendChild(b);
+  });
+  box.appendChild(wrap);
+}
+
+/* --- ふるい じゅんばん --- */
+function qOrder(){
+  const pool=G.pool.filter(d=>d.yr);
+  const n = CFG.level===1?3:4;
+  if(pool.length<n) return endGame();
+  const set=[]; const used=new Set();
+  while(set.length<n){
+    const d=pick(pool);
+    if(used.has(d.id)||set.some(s=>s.yr===d.yr)) continue;
+    used.add(d.id); set.push(d);
+  }
+  const answer=set.slice().sort((x,y)=>x.yr-y.yr);
+  const p=scr.play; p.innerHTML=hud();
+  const h=document.createElement("h2"); h.textContent="デビューが ふるい ものから タップしてね"; p.appendChild(h);
+
+  const slots=document.createElement("div"); slots.className="slots";
+  for(let i=0;i<n;i++){ const s=document.createElement("button"); s.className="slot"; s.innerHTML='<span class="slot__n">'+(i+1)+'</span>'; slots.appendChild(s); }
+  p.appendChild(slots);
+
+  const pool2=document.createElement("div"); pool2.className="pool";
+  const chosen=[];
+  shuffle(set).forEach(d=>{
+    const b=document.createElement("button");
+    b.innerHTML=(d.img?'<img src="'+d.img+'" alt="">':'')+'<span>'+txt(d)+'</span>';
+    b.onclick=()=>{
+      if(b.classList.contains("used")) return;
+      b.classList.add("used"); chosen.push({d,b});
+      const s=slots.children[chosen.length-1];
+      s.classList.add("filled");
+      s.innerHTML='<span class="slot__n">'+chosen.length+'</span>'+(d.img?'<img src="'+d.img+'" alt="">':'')+'<span>'+txt(d)+'</span>';
+      s.onclick=()=>{ // 取り消し（最後の1つだけ）
+        if(chosen.length && chosen[chosen.length-1].d.id===d.id){
+          chosen.pop().b.classList.remove("used");
+          s.className="slot"; s.innerHTML='<span class="slot__n">'+(chosen.length+1)+'</span>'; s.onclick=null;
+          judge.disabled=chosen.length<n;
+        }
+      };
+      judge.disabled = chosen.length<n;
+    };
+    pool2.appendChild(b);
+  });
+  p.appendChild(pool2);
+
+  const box=document.createElement("div"); p.appendChild(box);
+  const judge=document.createElement("button");
+  judge.className="btn"; judge.textContent="これで けってい"; judge.disabled=true;
+  judge.onclick=()=>{
+    judge.disabled=true; pool2.querySelectorAll("button").forEach(b=>b.disabled=true);
+    const good=chosen.every((c,i)=>c.d.id===answer[i].id);
+    beep(good?"ok":"ng"); G.ok+=good?1:0;
+    G.log.push({d:answer[0], ok:good});
+    const v=document.createElement("div"); v.className="verdict on "+(good?"ok":"ng");
+    v.innerHTML='<p class="verdict__h">'+(good?"せいかい！":"ざんねん…")+'</p>'
+      +'<p class="verdict__t">ただしい じゅんばん：<br>'
+      +answer.map((d,i)=>(i+1)+". "+txt(d)+"（"+d.yr+"ねん）").join("<br>")+'</p>';
+    box.appendChild(v);
+    const nb=document.createElement("button"); nb.className="btn btn--go";
+    nb.textContent=(G.i+1>=G.total)?"けっかを みる":"つぎの もんだい";
+    nb.onclick=()=>{G.i++; nextQ();};
+    box.appendChild(nb); nb.scrollIntoView({block:"nearest",behavior:"smooth"});
+  };
+  box.appendChild(judge);
+}
+
+/* --- ペアあわせ --- */
+function renderPair(){
+  const nPair = CFG.level===1?4:CFG.level===2?6:8;
+  const set=shuffle(G.pool.filter(d=>d.img)).slice(0,nPair);
+  const cards=shuffle([...set.map(d=>({d,kind:"img"})),...set.map(d=>({d,kind:"name"}))]);
+  G.pairs=nPair; G.found=0; G.tries=0;
+  const p=scr.play;
+  p.innerHTML='<div class="hud"><span>そろった</span><b id="pF">0</b><span>/ '+nPair+'</span>'
+    +'<div class="hud__bar"><i id="pB" style="width:0%"></i></div><span>めくった</span><b id="pT">0</b></div>';
+  const grid=document.createElement("div");
+  grid.className="mem"+(nPair<=4?" c3":"");
+  let open=[], lock=false;
+  cards.forEach((c,idx)=>{
+    const b=document.createElement("button");
+    b.className="memc";
+    b.innerHTML='<span class="memc__back">でんしゃ</span>'
+      + (c.kind==="img" ? '<img class="memc__face" src="'+c.d.img+'" alt="">'
+                        : '<span class="memc__face memc__name">'+txt(c.d)+'</span>');
+    b.onclick=()=>{
+      if(lock||b.classList.contains("open")||b.classList.contains("gone")) return;
+      b.classList.add("open"); open.push({b,c});
+      if(open.length===2){
+        lock=true; G.tries++; $("#pT").textContent=G.tries;
+        const same = open[0].c.d.id===open[1].c.d.id && open[0].c.kind!==open[1].c.kind;
+        setTimeout(()=>{
+          if(same){
+            beep("ok"); open.forEach(o=>{o.b.classList.remove("open"); o.b.classList.add("gone");});
+            G.found++; $("#pF").textContent=G.found; $("#pB").style.width=(G.found/nPair*100)+"%";
+            REC.seen[open[0].c.d.wiki]=(REC.seen[open[0].c.d.wiki]||0)+1; saveRec();
+            G.log.push({d:open[0].c.d, ok:true});
+            if(G.found===nPair){ G.ok=nPair; G.total=nPair; setTimeout(endGame,450); }
+          }else{ beep("ng"); open.forEach(o=>o.b.classList.remove("open")); }
+          open=[]; lock=false;
+        }, same?420:820);
+      }
+    };
+    grid.appendChild(b);
+  });
+  p.appendChild(grid);
+}
+
+/* =========================================================
+   8. 結果
+   ========================================================= */
+function endGame(){
+  stopTimers();
+  const g=GAMES.find(x=>x.id===G.mode);
+  const total = G.mode==="rush" ? G.log.length : G.mode==="pair" ? G.pairs : G.total;
+  const score = G.mode==="pair" ? Math.max(0, G.pairs*10 - (G.tries-G.pairs)*2) : G.ok + (G.bonus||0);
+  const key=G.mode+"_"+CFG.level+"_"+CFG.choices;
+  const best=REC.best[key]||0;
+  const isBest=score>best;
+  if(isBest){ REC.best[key]=score; saveRec(); }
+  beep("fin");
+
+  const stars = total? Math.round(G.ok/Math.max(1,total)*5):0;
+  const e=scr.end;
+  e.innerHTML='<div class="score">'
+    +'<div class="score__l">'+g.n+'</div>'
+    +'<div class="score__n">'+G.ok+'<span style="font-size:22px"> / '+total+'</span></div>'
+    +'<div style="font-size:26px;letter-spacing:.1em;margin-top:6px">'+"★".repeat(stars)+"☆".repeat(5-stars)+'</div>'
+    +'<div class="score__best">'+(isBest?"じこ さいこう きろく こうしん！":"これまでの さいこう "+best+"てん")
+    +(G.bonus?"　／ はやさボーナス "+G.bonus:"")+'</div></div>';
+
+  if(G.log.length){
+    const h=document.createElement("p"); h.className="section-label"; h.textContent="こんかいの でんしゃ"; e.appendChild(h);
+    const rv=document.createElement("div"); rv.className="review";
+    const seen=new Set();
+    G.log.forEach(l=>{
+      if(seen.has(l.d.id)&&G.mode!=="rush") return; seen.add(l.d.id);
+      const a=document.createElement("a");
+      a.className="rv "+(l.ok?"ok":"ng"); a.href=l.d.url; a.target="_blank"; a.rel="noopener";
+      a.style.textDecoration="none"; a.style.color="inherit";
+      a.innerHTML=(l.d.img?'<img src="'+l.d.img+'" alt="">':'')+'<span>'+txt(l.d)+'</span>';
+      rv.appendChild(a);
+    });
+    e.appendChild(rv);
+  }
+  const b1=document.createElement("button"); b1.className="btn btn--go"; b1.textContent="もういちど あそぶ";
+  b1.onclick=()=>startGame(G.mode); e.appendChild(b1);
+  const b2=document.createElement("button"); b2.className="btn btn--ghost"; b2.textContent="あそびを えらぶ";
+  b2.onclick=goHome; e.appendChild(b2);
+  show("end","けっか");
+}
+
+/* =========================================================
+   9. 図鑑
+   ========================================================= */
+function renderZukan(){
+  const pool=activePool(false);
+  const got=pool.filter(d=>REC.seen[d.wiki]).length;
+  $("#zkInfo").textContent="ぜんぶで "+pool.length+"りょう。あてた ことが あるのは "+got+"りょう。カードを おすと ウィキペディアが ひらきます。";
+  const L=$("#zkList"); L.innerHTML="";
+  const rk=Object.keys(REG), ck=Object.keys(CAT);
+  pool.slice().sort((a,b)=> rk.indexOf(a.r)-rk.indexOf(b.r) || ck.indexOf(a.c)-ck.indexOf(b.c) || (a.yr||0)-(b.yr||0))
+  .forEach(d=>{
+    const a=document.createElement("a");
+    a.className="zkc"; a.href=d.url; a.target="_blank"; a.rel="noopener";
+    a.style.setProperty("--stripe",stripe(d)); a.style.textDecoration="none"; a.style.color="inherit";
+    const cnt=REC.seen[d.wiki]||0;
+    a.innerHTML=(d.img?'<img src="'+d.img+'" alt="" loading="lazy">':'<div style="aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;color:#5a6672;font-size:12px;background:#dfe6ea">しゃしん なし</div>')
+      +(cnt?'<span class="zkc__st">'+cnt+'かい</span>':'')
+      +'<div class="zkc__b"><div class="zkc__n">'+d.n+'</div>'
+      +(CFG.ruby?'<div class="zkc__y">'+d.y+'</div>':'')
+      +'<div class="zkc__l">'+d.ln+'</div>'
+      +'<div class="zkc__m">'+REG[d.r]+' / '+d.op+(d.sp?'・'+d.sp+'km/h':'')+(d.yr?'・'+d.yr+'ねん':'')+'</div></div>';
+    L.appendChild(a);
+  });
+}
+
+/* =========================================================
+   10. 設定
+   ========================================================= */
+function paintSeg(){
+  document.querySelectorAll("[data-seg]").forEach(seg=>{
+    const k=seg.dataset.seg;
+    [...seg.children].forEach(b=>b.setAttribute("aria-pressed", String(CFG[k])===b.dataset.v));
+  });
+}
+document.querySelectorAll("[data-seg]").forEach(seg=>{
+  seg.addEventListener("click",e=>{
+    const b=e.target.closest("button"); if(!b) return;
+    CFG[seg.dataset.seg]=Number(b.dataset.v); paintSeg(); saveCfg();
+    if(scr.home.classList.contains("on")) renderHome();
+    if(scr.zk.classList.contains("on")) renderZukan();
+  });
+});
+$("#btnSet").onclick=()=>{paintSeg(); $("#sheet").classList.add("on");};
+$("#setClose").onclick=()=>$("#sheet").classList.remove("on");
+$("#sheet").onclick=e=>{ if(e.target.id==="sheet") $("#sheet").classList.remove("on"); };
+$("#setReset").onclick=async()=>{
+  if(!confirm("てんすうの きろくと ずかんの スタンプを ぜんぶ けしますか？")) return;
+  REC={best:{},seen:{}}; await Store.del(KEY_REC); alert("きろくを けしました。");
+};
+async function saveCfg(){ await Store.set(KEY_CFG, JSON.stringify(CFG)); }
+async function saveRec(){ await Store.set(KEY_REC, JSON.stringify(REC)); }
+
+/* =========================================================
+   11. 起動
+   ========================================================= */
+(async function init(){
+  try{ const c=await Store.get(KEY_CFG); if(c) CFG=Object.assign(CFG,JSON.parse(c)); }catch(e){}
+  try{ const r=await Store.get(KEY_REC); if(r) REC=Object.assign(REC,JSON.parse(r)); }catch(e){}
+  try{ const x=await Store.get(KEY_EX); if(x) EX=JSON.parse(x); }catch(e){}
+  if(!Array.isArray(CFG.regs)||!CFG.regs.length) CFG.regs=["ALL"];
+  if(!Array.isArray(CFG.cats)||!CFG.cats.length) CFG.cats=["ALL"];
+  await loadPhotos();
+  renderHome();
+  show("home","");
+})();
+</script>
+</body>
+</html>
